@@ -43,6 +43,7 @@ install(PROGRAMS
   scripts/setPosition.py
   scripts/joyControl.py
   scripts/setStreamingParams.py
+  scripts/publishUDP.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

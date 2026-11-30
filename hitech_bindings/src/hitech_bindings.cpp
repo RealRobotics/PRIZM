@@ -348,10 +348,10 @@ void HitechBindings::publishServoInfo() {
     for (auto& [key, val] : servoMap_) {
         val.currPos = val.currAngle + val.currTurn * 4 * 4096;
 
-        status.motor_pos.at(counter) = val.currPos * 4096 / 90;
+        status.motor_pos.at(counter) = val.currPos;
         status.motor_id.at(counter) = key;
-        status.pwm.at(counter) = val.torque * 100 / 4095;
-        status.voltage.at(counter) = val.voltage / 100;
+        status.pwm.at(counter) = val.torque;
+        status.voltage.at(counter) = val.voltage;
 
         counter++;
     }

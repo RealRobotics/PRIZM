@@ -13,7 +13,7 @@ To use this, connect the Feather through USB to your computer, copy the ```boot.
 | if00 (console) | `/dev/ttyACM0` | `/dev/serial/by-id/usb-Adafruit_Feather_RP2040_CAN_<serial>-if00` | REPL and `print()` output |
 | if02 (data) | `/dev/ttyACM1` | `/dev/serial/by-id/usb-Adafruit_Feather_RP2040_CAN_<serial>-if02` | Data link that `code.py` reads and writes |
 
-The `ttyACM` numbers can change (for example to `ttyACM2` after a replug while the old port is still held open), so prefer the `by-id` names. Our board's serial is `DF63CC284F6F2C22`.
+The `ttyACM` numbers can change (for example to `ttyACM2` after a replug while the old port is still held open), so prefer the `by-id` names. The `<serial>` part is different on every board. On the Navigator, the udev rule below also creates `/dev/feather-data` for the data port of whichever Feather RP2040 CAN is plugged in.
 
 When testing by hand with `cat`/`echo`, put the port in raw mode first, or the Linux tty echoes the Feather's output back into it:
 
@@ -66,8 +66,8 @@ ros2 topic pub --once /udp_write udp_msgs/msg/UdpPacket "{data: [80,73,78,71,10]
 ### What is installed on the Pi
 
 - **`/usr/local/bin/bridges`**: BlueOS's own serial-to-UDP bridge program, copied out of the `blueos-core` container.
-- **[`feather-bridge.service`](navigator/feather-bridge.service)** (`/etc/systemd/system/`): runs `bridges` on the Feather's data port (by-id name, 115200 baud). It restarts every 2 s whenever it exits, so it recovers after the Feather is unplugged and plugged back in. It also starts at boot. Before each start it puts the port in raw mode.
-- **[`99-feather-no-probe.rules`](navigator/99-feather-no-probe.rules)** (`/etc/udev/rules.d/`): makes the Feather's ports root-only. Without it, BlueOS's Ping service, which probes every new serial port for Ping sonars, writes bytes to the console port. That stops `code.py` and leaves junk on the data port. The bridge service runs as root, so it is unaffected. On the Pi you need `sudo` to open the Feather's ports.
+- **[`feather-bridge.service`](navigator/feather-bridge.service)** (`/etc/systemd/system/`): runs `bridges` on `/dev/feather-data` (115200 baud), so swapping in another Feather needs no changes. It restarts every 2 s whenever it exits, so it recovers after the Feather is unplugged and plugged back in. It also starts at boot. Before each start it puts the port in raw mode.
+- **[`99-feather-no-probe.rules`](navigator/99-feather-no-probe.rules)** (`/etc/udev/rules.d/`): makes the Feather's ports root-only. Without it, BlueOS's Ping service, which probes every new serial port for Ping sonars, writes bytes to the console port. That stops `code.py` and leaves junk on the data port. The bridge service runs as root, so it is unaffected. On the Pi you need `sudo` to open the Feather's ports. The rule also adds the `/dev/feather-data` link to the data port (if02) of any Feather RP2040 CAN (USB ID `239a:8130`). Only plug in one such Feather at a time, or both will compete for the link.
 
 ### Why not the BlueOS "Bridges" page
 
@@ -95,7 +95,7 @@ sudo cp /tmp/feather-bridge.service /etc/systemd/system/ && sudo cp /tmp/99-feat
 sudo udevadm control --reload && sudo systemctl daemon-reload && sudo systemctl enable --now feather-bridge
 ```
 
-Then unplug and replug the Feather. For a different Feather, change the serial number in the by-id path in `feather-bridge.service`. For a different topside IP, change `192.168.2.1` in the same file.
+Then unplug and replug the Feather. Any Feather RP2040 CAN works without changes. For a different topside IP, change `192.168.2.1` in the same file.
 
 ### Check and troubleshoot
 
@@ -111,6 +111,18 @@ journalctl -u feather-bridge -f
 
   ```bash
   sudo sh -c 'stty -F /dev/ttyACM0 115200 raw -echo; timeout 6 cat /dev/ttyACM0'
+  ```
+- **Replies only sometimes arrive, and the journal shows `Timeout error while writing to serial port`:** check that nothing else has the data port open:
+
+  ```bash
+  sudo sh -c 'for p in /proc/[0-9]*; do ls -l $p/fd 2>/dev/null | grep -q ttyACM && tr "\0" " " < $p/cmdline && echo; done'
+  ```
+
+  If ArduPilot (`ardupilot_navigator ... -D /dev/serial/by-path/...usb-0:1.3:1.2`) shows up, the Feather has been added as an autopilot serial port in BlueOS (Autopilot Firmware → Serial ports, saved in `/root/.config/blueos/ardupilot-manager/settings.json`). Remove that entry and restart the autopilot. ArduPilot and the bridge both read the port, and ArduPilot takes most of the Feather's replies.
+- **The heartbeat stalls (works only right after you open and close the console):** a terminal program like `screen` can leave the console port with `-hupcl`, so DTR stays up after it exits. CircuitPython then thinks a terminal is attached, and `print()` blocks `code.py` once nobody reads the console. Check with `sudo stty -a -F /dev/ttyACM0 | grep hupcl`, then drop DTR:
+
+  ```bash
+  sudo sh -c 'stty -F /dev/ttyACM0 hupcl; timeout 1 cat /dev/ttyACM0 >/dev/null'
   ```
 - **First message after a replug is lost:** while the port is being opened, a little of the Feather's output can be echoed back into it and gets joined onto the first command. Send it again. The CAN firmware's frame parser resyncs on the next `W`/`w` byte anyway.
 

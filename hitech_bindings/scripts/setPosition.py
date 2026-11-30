@@ -30,28 +30,6 @@ class GetStatus(Node):
         rclpy.spin_until_future_complete(self, self.future)
         return self.future.result()
 
-    # def print_results(self, response: DynamixelGetStatus.Response):
-    #     pArr = DynamixelPosArr()
-    #     vArr = DynamixelVelArr()
-    #     pos = DynamixelPos()
-    #     vel = DynamixelVel()
-
-    #     pArr = response.pos_array
-    #     vArr = response.vel_array
-
-    #     positions = []
-    #     velocities = []
-
-    #     for pos in pArr.pos_array:
-    #         positions.append(pos.position)
-    #     for vel in vArr.vel_array:
-    #         velocities.append(vel.velocity)
-
-    #     for i in self.ids:
-    #         self.get_logger().info('id: %d, torque %d op mode: %d position: %d, velocity: %d' %
-    #                                (i, response.operating_mode[i], response.torque_enable[i],
-    #                                 positions[i], velocities[i]))
-
 
 def main(args=None):
     rclpy.init(args=args)

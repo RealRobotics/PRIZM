@@ -1,3 +1,6 @@
 # Adafruit Feather RP2040 CAN: root-only, so the BlueOS Ping service (uid 1000) cannot probe it
 # and stop code.py. The feather-bridge service runs as root and still opens it.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="239a", ATTRS{idProduct}=="8130", OWNER:="root", GROUP:="root", MODE:="0600", ENV{ID_MM_DEVICE_IGNORE}="1"
+# Stable name for the data port (if02) of whichever Feather RP2040 CAN is plugged in, so the
+# bridge doesn't depend on the board's serial number. Only plug in one such Feather at a time.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="239a", ATTRS{idProduct}=="8130", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="feather-data"

@@ -68,11 +68,11 @@ struct hitechData {
     uint16_t goalTurn = 0x00;   // 1 = 360deg
     uint16_t goalPos = 0x00;    // currTurn * 360 + currAngle
     uint16_t currVel = 0x00;
-    uint16_t servoMin = 0x0000;
-    uint16_t servoMax = 0x4000;
-    uint16_t servoZero = 0x2000;
-    uint16_t voltage = 0x00;  // 100 = 1.0V
-    uint16_t torque = 0x00;   // PWM. 4095 = 100%
+    uint16_t servoMin = 0;  // minimum total angle i.e. angle + turn * 360. hex.
+    uint16_t servoMax = 720;   // max angle i.e. angle + turn * 360. hex.
+    uint16_t servoZero = 360;  // zero angle i.e. angle + turn * 360. deg.
+    uint16_t voltage = 0x00;   // 100 = 1.0V
+    uint16_t torque = 0x00;    // PWM. 4095 = 100%
     uint8_t stream_toggle = false;
     uint16_t stream_time = 0x00;  // Interval to set. 0 to 10000 ms, 10001 to
                                   // 11000 = (Value-10000) Hz
@@ -106,6 +106,7 @@ class HitechBindings : public rclcpp::Node {
     void initSubscribers();
     void initPublishers();
     void initServices();
+    void zeroServos();
 
     // setters
     /**
@@ -193,6 +194,7 @@ class HitechBindings : public rclcpp::Node {
    public:
     HitechBindings() : Node("HitechBindings") {}
     HitechBindings(std::string& nodeName, rclcpp::NodeOptions& options);
+    ~HitechBindings();
 
     void setServoPos(int id, int target_angle);
     // helpers
@@ -200,11 +202,34 @@ class HitechBindings : public rclcpp::Node {
                                             int target);
     std::vector<uint8_t> doubleWriteBuilder(WriteTasks task1, WriteTasks task2,
                                             int id, int target1, int target2);
-    int singleReadBuilder();
-    int doubleReadBuilder();
 
     void singleReadHandler(const uint8Arr& msg);
     void doubleReadHandler(const uint8Arr& msg);
+
+    /**
+     * @brief Takes in angle in degrees and returns it mapped to Hitech's weird
+     * 4096/90 ratio of angle. If you are taking an unbounded (greater than 360)
+     * angle into this make sure you also call
+     * ```HitechBindings::degToTurnHex``` to get the required turns to match the
+     * servo position expected.
+     *
+     * @param deg input angle in degrees.
+     * @return int 0 .. 360 position mapped to the 4096/90 range.
+     */
+    int degToAngleHex(int deg) { return (float(deg % 360) / 90) * 4096; }
+
+    /**
+     * @brief Takes in angle in degrees and returns the number of turns needed
+     * in multi-turn mode to achieve the position. Unless there is some edge
+     * case I am not thinking of, you will always be calling this in conjunction
+     * with ```HitechBindings::degToAngleHex```.
+     *
+     * @param deg input angle in degrees.
+     * @return int number of turns needed.
+     */
+    int degToTurnHex(int deg) { return (deg / 360); }
+
+    int degToPosHex(int deg) { return deg * 4096 / 90; }
 
     /**
      * @brief Feed raw bytes from the Feather (serial or UDP) into the frame

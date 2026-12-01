@@ -1,7 +1,5 @@
 #include "hitech_bindings/hitech_bindings.hpp"
 
-uint16_t positionToHex(int pos) { return float(pos * 16384) / 360; }
-
 HitechBindings::HitechBindings(std::string& nodeName,
                                rclcpp::NodeOptions& options)
     : Node(nodeName, options) {
@@ -10,7 +8,10 @@ HitechBindings::HitechBindings(std::string& nodeName,
     initSubscribers();
     initPublishers();
     initServices();
+    zeroServos();
 }
+
+HitechBindings::~HitechBindings() { zeroServos(); }
 
 void HitechBindings::initParameters() {
     // number of instances parameters
@@ -83,9 +84,20 @@ void HitechBindings::initContainers() {
             hitechData servo_default;
             servo_default.run_mode = RunMode::MULTI_TURN;
             for (int i = 0; i < numServos_; i++) {
-                servo_default.servoMin = positionToHex(servoMins_.at(i));
-                servo_default.servoMax = positionToHex(servoMaxs_.at(i));
-                servo_default.servoZero = positionToHex(servoZeros_.at(i));
+                servo_default.servoMin = degToPosHex(servoMins_.at(i));
+                servo_default.servoMax = degToPosHex(servoMaxs_.at(i));
+
+                /**
+                 * @note yes we are not calling degToPosHex on purpose here.
+                 * We are checking the min and max positionsevery time we
+                 * receive an input, while the zeros are never checked against.
+                 * Rather, the zeros are used at startup and shutdown so it's
+                 * easier to directly translate them into deg,turn pairs in the
+                 * function that handles them instead of storing them in full
+                 * hex form for comparisons, which is what the min/max pair
+                 * needs.
+                 */
+                servo_default.servoZero = servoZeros_.at(i);
                 servoMap_.insert({{servoIds_[i], servo_default}});
                 op_mode_map.insert({servoIds_[i], servo_default.run_mode});
             }
@@ -156,23 +168,13 @@ void HitechBindings::initPublishers() {
     statusPub_ = this->create_publisher<HitechStatus>("HitechStatus", 10);
 }
 
-void HitechBindings::setServoPos(int id, int target_angle) {
-    uint16_t targetHex = positionToHex(target_angle);
-    // 1. check that the ID is valid
-    if (servoMap_.find(id) != servoMap_.end()) {
-        // 2. check that inputs is in bounds
-        if (target_angle < servoMap_[id].servoMax &&
-            target_angle > servoMap_[id].servoMin) {
-            // 3. check that the target is not the same as the current
-            if (servoMap_[id].currAngle != targetHex) {
-                // 4. update structs
-                servoMap_[id].goalAngle = targetHex;
-                singleWriteBuilder(WriteTasks::NEW_POSITION, id, targetHex);
-                servoMap_[id].currAngle = targetHex;
-            }
-        }
-
-    } else {  // we ain't got it
+void HitechBindings::zeroServos() {
+    for (auto const& [key, val] : servoMap_) {
+        int zero_angle = degToAngleHex(val.servoZero);
+        int zero_turn = degToTurnHex(val.servoZero);
+        publishSerialCommand(doubleWriteBuilder(WriteTasks::NEW_POSITION,
+                                                WriteTasks::NEW_TURN, key,
+                                                zero_angle, zero_turn));
     }
 }
 
@@ -313,30 +315,6 @@ void HitechBindings::readHandler(uint8_t servo_id, uint8_t addr,
 }
 
 void HitechBindings::publishServoInfo() {
-    // HitechAngle data;
-    // HitechPosition position;
-
-    // data.motor_id.resize(numServos_);
-    // data.motor_angle.resize(numServos_);
-    // data.motor_turn.resize(numServos_);
-    // data.size = numServos_;
-
-    // position.motor_id.resize(numServos_);
-    // position.motor_pos.resize(numServos_);
-    // position.size = numServos_;
-
-    // int counter = 0;
-    // for (auto & [key, val] : servoMap_) {
-    //     data.motor_id.at(counter) = key;
-    //     position.motor_id.at(counter) = key;
-    //     data.motor_angle.at(counter) = val.currAngle;
-    //     data.motor_turn.at(counter) = val.currTurn;
-    //     position.motor_pos.at(counter) = val.currPos;
-    //     counter++;
-    // }
-    // anglePub_->publish(data);
-    // positionPub_->publish(position);
-
     HitechStatus status;
     status.size = numServos_;
     status.motor_id.resize(numServos_);
@@ -410,13 +388,6 @@ void HitechBindings::setPositionCB_(
         res->positions[i] = position;
     }
     res->success = true;
-}
-
-void HitechBindings::updateServoPos() {
-    for (auto const& [key, val] : servoMap_) {
-        servoMap_[key].currPos = servoMap_[key].currAngle * (4096 / 90) +
-                                 servoMap_[key].currTurn * 360;
-    }
 }
 
 void HitechBindings::setStreamCB_(
@@ -609,15 +580,22 @@ void HitechBindings::posSubCB_(const HitechPosition& msg) {
     for (int i = 0; i < num_incoming_pos; i++) {
         int req_id = msg.motor_id[i];
         if (servoMap_.find(req_id) != servoMap_.end()) {
-            int angle = msg.motor_pos.at(i) % 16384;
-            int turn = msg.motor_pos.at(i) / 16384;
-            servoMap_.at(req_id).goalAngle = angle;
-            servoMap_.at(req_id).goalTurn = turn;
-            publishSerialCommand(doubleWriteBuilder(WriteTasks::NEW_POSITION,
-                                                    WriteTasks::NEW_TURN,
-                                                    req_id, angle, turn));
-            servoMap_.at(req_id).currAngle = angle;
-            servoMap_.at(req_id).currTurn = turn;
+            if (msg.motor_pos.at(i) < servoMap_.at(req_id).servoMin ||
+                msg.motor_pos.at(i) > servoMap_.at(req_id).servoMax) {
+                RCLCPP_WARN(this->get_logger(),
+                            "PosSubCb: id: %d, position %d requested was out "
+                            "of bounds LB: %d, UB :%d. Ignoring instruction",
+                            req_id, msg.motor_pos[i], servoMap_.at(i).servoMin,
+                            servoMap_.at(i).servoMax);
+            } else {
+                int angle = msg.motor_pos.at(i) % 16384;
+                int turn = msg.motor_pos.at(i) / 16384;
+
+                servoMap_.at(req_id).goalTurn = turn;
+                publishSerialCommand(doubleWriteBuilder(
+                    WriteTasks::NEW_POSITION, WriteTasks::NEW_TURN, req_id,
+                    angle, turn));
+            }
         }
     }
 }

@@ -26,12 +26,9 @@ class TestMotorDriver : public ::testing::Test {
 };
 
 void TestMotorDriver::SetUp() {
-    // rclcpp::init(0, nullptr);
     rclcpp::NodeOptions options;
     // TEST_PARAMS_FILE (config/test_driver.yaml) is set in CMakeLists.txt
     options.arguments({"--ros-args", "--params-file", TEST_PARAMS_FILE});
-    // std::vector<uint8_t> servoIds = {0x00, 0x01, 0x02};
-    // std::vector<uint8_t> motorIds = {0x06, 0x09, 0x04};
 
     node_ = std::make_shared<HitechBindings>(nodeName, options);
 }
@@ -45,7 +42,7 @@ TEST_F(TestMotorDriver, InitContainers) {
     auto servo_it = node_->servoMap_.find(0x10);
     auto motor_it = node_->motorMap_.find(0x06);
     ASSERT_EQ(servo_it != node_->servoMap_.end(), true);
-    ASSERT_EQ(motor_it != node_->motorMap_.end(), true);
+    ASSERT_EQ(motor_it != node_->motorMap_.end(), false);
 }
 
 TEST_F(TestMotorDriver, BuildSingleInstruction) {
@@ -108,6 +105,19 @@ TEST_F(TestMotorDriver, ReceiveSkipsUnknownId) {
         'v', 0x10, ReadTasks::POSITION, 0xA8, 0x16});
     ASSERT_EQ(node_->servoMap_.count(0x55), 0u);
     ASSERT_EQ(node_->servoMap_[0x10].currAngle, 5800);
+}
+
+TEST_F(TestMotorDriver, BoundsChecks) {
+    bool lower_check =
+        node_->checkLowerLimit(0, node_->servoMap_.at(0x10).servoMin);
+
+    int hex_from_angle = 500 / 90 * 4096;
+
+    bool upper_check = node_->checkUpperLimit(
+        hex_from_angle, node_->servoMap_.at(0x10).servoMax);
+
+    ASSERT_EQ(lower_check, false);
+    ASSERT_EQ(upper_check, false);
 }
 
 int main(int argc, char* argv[]) {

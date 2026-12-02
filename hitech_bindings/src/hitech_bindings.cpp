@@ -579,14 +579,23 @@ void HitechBindings::posSubCB_(const HitechPosition& msg) {
     int num_incoming_pos = msg.size;
     for (int i = 0; i < num_incoming_pos; i++) {
         int req_id = msg.motor_id[i];
+
         if (servoMap_.find(req_id) != servoMap_.end()) {
-            if (msg.motor_pos.at(i) < servoMap_.at(req_id).servoMin ||
-                msg.motor_pos.at(i) > servoMap_.at(req_id).servoMax) {
+            // check for bounds
+            bool lower_check = checkLowerLimit(msg.motor_pos.at(i),
+                                               servoMap_.at(req_id).servoMin);
+            bool upper_check = checkUpperLimit(msg.motor_pos.at(i),
+                                               servoMap_.at(req_id).servoMax);
+            if (!lower_check) {
                 RCLCPP_WARN(this->get_logger(),
                             "PosSubCb: id: %d, position %d requested was out "
-                            "of bounds LB: %d, UB :%d. Ignoring instruction",
-                            req_id, msg.motor_pos[i], servoMap_.at(i).servoMin,
-                            servoMap_.at(i).servoMax);
+                            "of bounds LB: %d. Ignoring instruction",
+                            req_id, msg.motor_pos[i], servoMap_.at(i).servoMin);
+            } else if (!upper_check) {
+                RCLCPP_WARN(this->get_logger(),
+                            "PosSubCb: id: %d, position %d requested was out "
+                            "of bounds UB: %d. Ignoring instruction",
+                            req_id, msg.motor_pos[i], servoMap_.at(i).servoMax);
             } else {
                 int angle = msg.motor_pos.at(i) % 16384;
                 int turn = msg.motor_pos.at(i) / 16384;

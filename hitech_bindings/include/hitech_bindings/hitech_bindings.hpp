@@ -196,15 +196,59 @@ class HitechBindings : public rclcpp::Node {
     HitechBindings(std::string& nodeName, rclcpp::NodeOptions& options);
     ~HitechBindings();
 
-    void setServoPos(int id, int target_angle);
     // helpers
     std::vector<uint8_t> singleWriteBuilder(WriteTasks task, int id,
                                             int target);
     std::vector<uint8_t> doubleWriteBuilder(WriteTasks task1, WriteTasks task2,
                                             int id, int target1, int target2);
 
+    /**
+     * @brief Extracts the servo id, register and data from a single read
+     * instruction ('v'). Once that is done, it calls
+     * ```HitechBindings::ReadHandler``` to update the relevant containers with
+     * the incoming info.
+     *
+     * @param msg Uint8 array coming out of the serial_read/udp_read streams.
+     */
     void singleReadHandler(const uint8Arr& msg);
+
+    /**
+     * @brief Extracts the servo id, register and data from a double read
+     * instruction ('V'). Once that is done, it calls
+     * ```HitechBindings::ReadHandler``` twice to update the relevant containers
+     * with the incoming info.
+     *
+     * @param msg Uint8 array coming out of the serial_read/udp_read streams.
+     */
     void doubleReadHandler(const uint8Arr& msg);
+
+    /**
+     * @brief Call this to validate if the incoming position (angle + turn *
+     * 360) is within the upper limit defined at startup. See
+     * ```HitechMap::servoMax```
+     *
+     * @param incoming_pos Incoming new position
+     * @param upper_limit Upper limit for this specific servo
+     * @return true Incoming is valid (i.e. less than upper limit)
+     * @return false Incoming is not valid (i.e. greater than upper limit)
+     */
+    bool checkUpperLimit(uint16_t incoming_pos, uint16_t upper_limit) {
+        return incoming_pos < upper_limit;
+    }
+
+    /**
+     * @brief Call this to validate if the incoming position (angle + turn *
+     * 360) is within the upper limit defined at startup. See
+     * ```HitechMap::servoMin```
+     *
+     * @param incoming_pos Incoming new position
+     * @param lower_limit Upper limit for this specific servo
+     * @return true Incoming is valid (i.e. greater than lower limit)
+     * @return false Incoming is not valid (i.e. less than than lower limit)
+     */
+    bool checkLowerLimit(uint16_t incoming_pos, uint16_t lower_limit) {
+        return incoming_pos > lower_limit;
+    }
 
     /**
      * @brief Takes in angle in degrees and returns it mapped to Hitech's weird

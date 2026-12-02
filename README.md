@@ -42,6 +42,57 @@ pre-commit run --all-files    # run once over the whole repo
   `colcon test`. Test and lint results are uploaded and posted to the PR as a test report.
 * **pre-commit**: runs the same hooks as above.
 
+## Flowchart
+
+```mermaid
+graph TB
+
+%% blocks for remote
+ExtInput{Extension Input}
+IK[Inverse Kinematics]
+SE[State Estimator]
+SI[UDP Interface]
+
+%% blocks for onboard
+NAV[Navigator Board]
+HTB[Hitech Bindings]
+FD[CAN Feather Driver]
+I2C[I2C Controller]
+
+%% Component blocks
+CB[MC2515 CAN Chip]
+PM[INA260 Current Sensor]
+HTS[Hitech Servos]
+
+ExtInput -- $$\mathbf{Q}_d \in \mathbb{R}^n$$ --> IK
+subgraph Remote
+ direction LR
+ IK -- $$\boldsymbol{\Theta}_d \in \mathbb{R}^{n \times m}$$--> HTB
+ IK -- $$\boldsymbol{\Theta}_d \in \mathbb{R}^{n \times m}$$--> SE
+ HTB --> SI
+
+end
+
+subgraph Onboard
+ direction TD
+ SI <--> NAV
+ NAV <--> FD
+ FD <-- SPI --> CB
+ HTB -- $$\boldsymbol{\Theta}_d \in \mathbb{R}^{n \times m}$$ --> SE
+ I2C -- $$\mathbf{I}_z \in \mathbb{R}^{m \times n}$$ --> NAV
+  NAV --> SE
+end
+
+subgraph Components
+ direction LR
+ CB <--CAN --> HTS
+ PM --I2C --> I2C
+ HTS --> PM
+end
+
+Remote <-. UDP .-> Onboard
+```
+
 ## Author
 
 Vittorio Francescon @ University of Leeds

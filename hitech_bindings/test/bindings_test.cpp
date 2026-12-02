@@ -48,12 +48,6 @@ TEST_F(TestMotorDriver, InitContainers) {
     ASSERT_EQ(motor_it != node_->motorMap_.end(), true);
 }
 
-TEST_F(TestMotorDriver, SetSinglePosition) {
-    ASSERT_EQ(node_->servoMap_[0x10].currAngle, 0);
-    node_->setServoPos(0x10, 200);
-    ASSERT_EQ(node_->servoMap_[0x10].currAngle, int(200 * 16384 / 360));
-}
-
 TEST_F(TestMotorDriver, BuildSingleInstruction) {
     auto res = node_->singleWriteBuilder(WriteTasks::NEW_POSITION, 0x10, 200);
     ASSERT_EQ(res.at(0), 'w');

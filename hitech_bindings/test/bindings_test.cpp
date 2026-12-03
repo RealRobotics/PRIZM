@@ -120,6 +120,11 @@ TEST_F(TestMotorDriver, BoundsChecks) {
     ASSERT_EQ(upper_check, false);
 }
 
+TEST_F(TestMotorDriver, PwmLimits) {
+    ASSERT_EQ(node_->servoMap_.at(0x10).torqueMax, 4095);
+    ASSERT_EQ(node_->servoMap_.at(0x21).torqueMax, 3276);
+}
+
 int main(int argc, char* argv[]) {
     testing::InitGoogleTest(&argc, argv);
     RclCppFixture g_rclcppfixture(argc, argv);

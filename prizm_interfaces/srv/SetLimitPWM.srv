@@ -1,0 +1,5 @@
+uint8 size
+uint8[] motor_id
+uint16[] pwm_limit # 4095 = 100%
+---
+bool success

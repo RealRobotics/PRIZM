@@ -27,6 +27,10 @@ hitech_driver:
     - 360
     # - 40000
 
+    hitech_driver.pwm_max:
+    - 100 # % of max output
+    - 80  # % of max output
+
     hitech_driver.profile_velocity: 0.0
 
     hitech_driver.profile_acceleration: 0.0

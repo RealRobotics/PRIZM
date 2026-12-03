@@ -27,6 +27,7 @@ set(srv_files
     "srv/SetHitechAngle.srv"
     "srv/SetStreamRegisters.srv"
     "srv/SetHitechPosition.srv"
+    "srv/SetLimitPWM.srv"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

@@ -3,16 +3,14 @@
 #include <udp_msgs/msg/udp_packet.hpp>
 
 #include "hitec-can-servo-reg-public.h"
-#include "prizm_interfaces/msg/claw_extension.hpp"
 #include "prizm_interfaces/msg/hitech_angle.hpp"
 #include "prizm_interfaces/msg/hitech_position.hpp"
 #include "prizm_interfaces/msg/hitech_status.hpp"
 #include "prizm_interfaces/srv/detail/set_hitech_position__struct.hpp"
 #include "prizm_interfaces/srv/set_hitech_angle.hpp"
 #include "prizm_interfaces/srv/set_hitech_position.hpp"
+#include "prizm_interfaces/srv/set_limit_pwm.hpp"
 #include "prizm_interfaces/srv/set_stream_registers.hpp"
-
-// typedef prizm_interfaces::msg::ClawExtension ClawExtension;
 // typedef prizm_interfaces::msg
 
 enum RunMode {
@@ -31,6 +29,7 @@ enum WriteTasks {
     NEW_SPEED = e_VELOCITY,
     STREAM_MODE = e_STREAM_MODE,  // 0=off, 1=on
     STREAM_TIME = e_STREAM_TIME,  // ms
+    TORQUE_LIMIT = e_TORQUE_MAX,
     REG_STREAM_0 = e_STREAM_0,
     REG_STREAM_1 = e_STREAM_1,
     REG_STREAM_2 = e_STREAM_2,
@@ -73,6 +72,7 @@ struct hitechData {
     uint16_t servoZero = 360;  // zero angle i.e. angle + turn * 360. deg.
     uint16_t voltage = 0x00;   // 100 = 1.0V
     uint16_t torque = 0x00;    // PWM. 4095 = 100%
+    uint16_t torqueMax = 0xFE;
     uint8_t stream_toggle = false;
     uint16_t stream_time = 0x00;  // Interval to set. 0 to 10000 ms, 10001 to
                                   // 11000 = (Value-10000) Hz
@@ -97,6 +97,7 @@ typedef prizm_interfaces::msg::HitechStatus HitechStatus;
 typedef prizm_interfaces::srv::SetHitechAngle SetHitechAngle;
 typedef prizm_interfaces::srv::SetStreamRegisters SetStreamRegisters;
 typedef prizm_interfaces::srv::SetHitechPosition SetHitechPosition;
+typedef prizm_interfaces::srv::SetLimitPWM SetLimitPWM;
 
 class HitechBindings : public rclcpp::Node {
    private:
@@ -107,6 +108,7 @@ class HitechBindings : public rclcpp::Node {
     void initPublishers();
     void initServices();
     void zeroServos();
+    void torqueLimits();
 
     // setters
     /**
@@ -118,7 +120,6 @@ class HitechBindings : public rclcpp::Node {
      * @param data data repacked into a single int
      */
     void readHandler(uint8_t servo_id, uint8_t addr, uint16_t data);
-    void updateServoPos();
 
     /**
      * @brief Set the Stream Time for a servo and publish it downstream
@@ -149,6 +150,7 @@ class HitechBindings : public rclcpp::Node {
     void setStreamReg(uint8_t servo_id, WriteTasks stream_addr, uint8_t reg1,
                       uint8_t reg2);
 
+    void setTorqueLimit(uint8_t servo_id, uint16_t limit);
     // getters
 
     // attributes
@@ -156,7 +158,7 @@ class HitechBindings : public rclcpp::Node {
     int numServos_, numMotors_;
     std::string paramNamespace_ = "hitech_driver";
     std::vector<int64_t> servoMins_, servoMaxs_, servoZeros_;
-    std::vector<int64_t> speedMins_, speedMaxs_;
+    std::vector<int64_t> speedMins_, speedMaxs_, torqueMaxs_;
     std::vector<int64_t> servoIds_, motorIds_;
     // bytes received from the Feather that don't yet form a complete frame
     std::vector<uint8_t> rxBuf_;
@@ -177,6 +179,7 @@ class HitechBindings : public rclcpp::Node {
     rclcpp::Service<SetHitechAngle>::SharedPtr setAngleSrv_;
     rclcpp::Service<SetStreamRegisters>::SharedPtr setStreamSrv_;
     rclcpp::Service<SetHitechPosition>::SharedPtr setPositionSrv_;
+    rclcpp::Service<SetLimitPWM>::SharedPtr setTorqueLimitSrv_;
 
     // clients
 
@@ -189,6 +192,8 @@ class HitechBindings : public rclcpp::Node {
                       SetStreamRegisters::Response::SharedPtr res);
     void setPositionCB_(const SetHitechPosition::Request::SharedPtr req,
                         SetHitechPosition::Response::SharedPtr res);
+    void setTorqueLimitCB_(const SetLimitPWM::Request::SharedPtr req,
+                           SetLimitPWM::Response res);
     void posSubCB_(const HitechPosition& msg);
 
    public:

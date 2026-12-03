@@ -27,8 +27,6 @@ motor_driver_test:
     - 360
     # - 40000
 
-    hitech_driver.profile_velocity: 0.0
-
-    hitech_driver.profile_acceleration: 0.0
-    # servo_min: 0
-    # servo_max: 360
+    hitech_driver.pwm_max:
+    - 100 # % of max output
+    - 80  # % of max output

@@ -1,0 +1,9 @@
+prizm_state_estimator:
+  ros__parameters:
+    state_estimator.frame_ids:
+    - "back_claw"
+    - "base_link"
+
+    state_estimator.frame_type:
+    - "revolute"
+    - "prismatic"

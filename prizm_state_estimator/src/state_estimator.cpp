@@ -2,4 +2,8 @@
 
 StateEstimator::StateEstimator(std::string& nodeName,
                                rclcpp::NodeOptions& options)
-    : Node(nodeName, options) {}
+    : Node(nodeName, options) {
+    initParameters();
+}
+
+void initParamteres() {}

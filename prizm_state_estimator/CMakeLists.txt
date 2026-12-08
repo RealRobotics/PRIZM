@@ -11,6 +11,7 @@ find_package(prizm_interfaces REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(tf2_ros REQUIRED)
+find_package(geometry_msgs REQUIRED)
 
 include_directories(include)
 
@@ -23,6 +24,8 @@ ament_target_dependencies(state_estimator
   prizm_interfaces
   rclcpp
   std_msgs
+  geometry_msgs
+  tf2_ros
 )
 
 install(TARGETS
@@ -74,8 +77,10 @@ if(BUILD_TESTING)
 
   ament_target_dependencies(state_estimator_test
     prizm_interfaces
-    std_msgs
     rclcpp
+    std_msgs
+    geometry_msgs
+    tf2_ros
   )
 
   ament_add_gtest_test(state_estimator_test)

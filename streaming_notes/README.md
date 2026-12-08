@@ -25,4 +25,3 @@ My understanding is that we could tie the gst stream to a ROS node via [gscam](h
 Using ```asyncio``` in CircuitPython, we should be able to integrate the the current sensors in the CAN feather, allowing for interrupts.
 There is [a good guide](https://learn.adafruit.com/cooperative-multitasking-in-circuitpython-with-asyncio?view=all) for it here.
 Worst case scenario to switch over to ArduinoC, which would be a pain, but acceptable so long as it works.
- 

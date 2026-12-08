@@ -4,12 +4,25 @@ This folder contains backups of the firmware for the [Adafruit Feather RP2040 CA
 
 To use this, connect the Feather through USB to your computer, copy the ```boot.py``` and ```code.py``` files in the ```CIRCUITPY``` directory and reset.
 
+## Developing without the board
+
+A local venv gives the editor (Pylance/pyright) CircuitPython stubs and the `adafruit_mcp2515` library, so imports, autocomplete and type checks work with the Feather unplugged. The code still only *runs* on the board.
+
+```bash
+python3 -m virtualenv .venv        # or `python3 -m venv .venv` if python3-venv is installed
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/circuitpython_setboard adafruit_feather_rp2040_can   # board-specific `board` pins
+.venv/bin/pyright                  # type-check boot.py and code.py
+```
+
+`pyrightconfig.json` points the editor at `.venv`. Open this folder in VS Code, or select `.venv/bin/python` as the interpreter. When the board is plugged in, `.venv/bin/circup install adafruit_mcp2515` installs the library onto `CIRCUITPY`.
+
 ## Serial ports
 
 `boot.py` enables both USB serial interfaces, so the Feather shows up as two ports:
 
 | Interface | Linux device (typical) | Stable name | Used for |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | if00 (console) | `/dev/ttyACM0` | `/dev/serial/by-id/usb-Adafruit_Feather_RP2040_CAN_<serial>-if00` | REPL and `print()` output |
 | if02 (data) | `/dev/ttyACM1` | `/dev/serial/by-id/usb-Adafruit_Feather_RP2040_CAN_<serial>-if02` | Data link that `code.py` reads and writes |
 
@@ -27,7 +40,7 @@ Anything that sends a Ctrl-C (`0x03`) to the **console** port stops `code.py` an
 
 The Feather can be plugged into a USB port of the Navigator's Raspberry Pi and reached from the topside laptop over UDP:
 
-```
+```text
 laptop 192.168.2.1  --UDP-->  Pi 192.168.2.2:9000  --USB serial-->  Feather data port (if02)
 laptop 192.168.2.1:9001  <--UDP--  Pi                <--USB serial--  Feather
 ```
@@ -49,6 +62,7 @@ This was set up and tested on BlueOS 1.4.7 (Raspbian 11 host). The files are in 
 ```bash
 ros2 launch hitech_bindings joy_control.launch.py
 ```
+
 ```bash
 ros2 launch hitech_bindings udp_driver.launch.py
 ```
@@ -85,12 +99,15 @@ Copy the files from this folder to the Pi (e.g. `scp navigator/* pi@192.168.2.2:
 ```bash
 docker cp blueos-core:/usr/bin/bridges /tmp/bridges
 ```
+
 ```bash
 sudo install -m 755 /tmp/bridges /usr/local/bin/bridges
 ```
+
 ```bash
 sudo cp /tmp/feather-bridge.service /etc/systemd/system/ && sudo cp /tmp/99-feather-no-probe.rules /etc/udev/rules.d/
 ```
+
 ```bash
 sudo udevadm control --reload && sudo systemctl daemon-reload && sudo systemctl enable --now feather-bridge
 ```
@@ -102,6 +119,7 @@ Then unplug and replug the Feather. Any Feather RP2040 CAN works without changes
 ```bash
 systemctl status feather-bridge
 ```
+
 ```bash
 journalctl -u feather-bridge -f
 ```
@@ -112,6 +130,7 @@ journalctl -u feather-bridge -f
   ```bash
   sudo sh -c 'stty -F /dev/ttyACM0 115200 raw -echo; timeout 6 cat /dev/ttyACM0'
   ```
+
 - **Replies only sometimes arrive, and the journal shows `Timeout error while writing to serial port`:** check that nothing else has the data port open:
 
   ```bash
@@ -124,6 +143,7 @@ journalctl -u feather-bridge -f
   ```bash
   sudo sh -c 'stty -F /dev/ttyACM0 hupcl; timeout 1 cat /dev/ttyACM0 >/dev/null'
   ```
+
 - **First message after a replug is lost:** while the port is being opened, a little of the Feather's output can be echoed back into it and gets joined onto the first command. Send it again. The CAN firmware's frame parser resyncs on the next `W`/`w` byte anyway.
 
 ### Remove
@@ -131,9 +151,11 @@ journalctl -u feather-bridge -f
 ```bash
 sudo systemctl disable --now feather-bridge
 ```
+
 ```bash
 sudo rm /etc/systemd/system/feather-bridge.service /etc/udev/rules.d/99-feather-no-probe.rules /usr/local/bin/bridges
 ```
+
 ```bash
 sudo udevadm control --reload && sudo systemctl daemon-reload
 ```

@@ -1,0 +1,6 @@
+# Laptop-side tooling for editing the firmware without the board.
+# Not installed on the Feather (circup handles that).
+circuitpython-stubs
+adafruit-circuitpython-mcp2515
+circup
+pyright

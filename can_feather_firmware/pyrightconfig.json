@@ -1,0 +1,6 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "include": ["boot.py", "code.py"],
+  "reportMissingModuleSource": "none"
+}

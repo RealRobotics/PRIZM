@@ -1,0 +1,18 @@
+# each servo needs both an ID and a CAN_ID
+# the feather will not check whether the 
+# correct number of ids have been given, 
+# so please do be careful 
+
+NUM_SERVOS = 2 # num servos in use
+
+SERVO_ID_1 = 0x42 
+SERVO_ID_2 = 0x63
+
+SERVO_CAN_ID_1 = 11
+SERVO_CAN_ID_2 = 10
+
+STALL_CURRENT = 3 # amperes
+BAUD_RATE = 1000000
+STREAM_FREQUENCY = 10
+INPUT_COMMAND_FREQUENCY = 0.01
+MAX_FRAMES_PER_PASS = 8

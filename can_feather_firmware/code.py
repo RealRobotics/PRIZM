@@ -11,10 +11,14 @@ import time
 
 import usb_cdc
 import board
+import os
 from digitalio import DigitalInOut
 from adafruit_mcp2515 import MCP2515 as CAN
 from adafruit_mcp2515.canio import Message
 
+num_servos = int(os.getenv('NUM_SERVOS', 0))
+SERVO_IDs = [int(os.getenv(f'SERVO_ID_{i}', 0)) for i in range(num_servos)]
+SERVO_CAN_IDS = 
 # ---- Configuration ---------------------------------------------------------
 # servo's SERVO_ID / REG_ID (byte 1 of payload, 0 = broadcast)
 SERVO_ID_1 = 0x42

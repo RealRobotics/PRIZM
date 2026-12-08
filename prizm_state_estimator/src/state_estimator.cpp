@@ -6,4 +6,4 @@ StateEstimator::StateEstimator(std::string& nodeName,
     initParameters();
 }
 
-void initParamteres() {}
+void StateEstimator::initParameters() {}

@@ -9,6 +9,7 @@
 import struct
 import time
 
+import asyncio
 import usb_cdc
 import board
 import os
@@ -18,27 +19,33 @@ from adafruit_mcp2515.canio import Message
 
 num_servos = int(os.getenv('NUM_SERVOS', 0))
 SERVO_IDs = [int(os.getenv(f'SERVO_ID_{i}', 0)) for i in range(num_servos)]
-SERVO_CAN_IDS = 
-# ---- Configuration ---------------------------------------------------------
-# servo's SERVO_ID / REG_ID (byte 1 of payload, 0 = broadcast)
-SERVO_ID_1 = 0x42
-SERVO_ID_2 = 0x63
-# servo ID -> that servo's NODE_ID / REG_CAN_BUS_ID (CAN arbitration ID).
-# Each servo should have its own CAN ID: two nodes streaming on the same ID
-# collide on the bus. Update these to match how each servo is configured.
-SERVO_CAN_IDS = {
-    SERVO_ID_1: 11,
-    SERVO_ID_2: 10,
-}
+
+# this generator was probably a bit silly to implement in retrospect
+# but essentially you get a dictionary where they key is the SERVO_ID
+# and the value is the corresponding servo can id
+SERVO_CAN_IDS = {key: value for key, value in zip(
+    SERVO_IDs, [int(os.getenv(f'SERVO_CAN_ID_{i}', 0)) for i in range(num_servos)])}
+SERVO_ZERO_POS = {key: value for key, value in zip(
+    SERVO_IDs, [int(os.getenv(f'SERVO_ZERO_{i}', 0)) for i in range(num_servos)])}
+# # ---- Configuration ---------------------------------------------------------
+# # servo's SERVO_ID / REG_ID (byte 1 of payload, 0 = broadcast)
+# SERVO_ID_1 = 0x42
+# SERVO_ID_2 = 0x63
+# # servo ID -> that servo's NODE_ID / REG_CAN_BUS_ID (CAN arbitration ID).
+# # Each servo should have its own CAN ID: two nodes streaming on the same ID
+# # collide on the bus. Update these to match how each servo is configured.
+# SERVO_CAN_IDS = {
+#     SERVO_ID_1: 11,
+#     SERVO_ID_2: 10,
+# }
 EXTENDED = True        # CAN/PROTOCOL = CAN 2.0B (29-bit ID)
-BAUDRATE = 1_000_000   # CAN/BAUDRATE = 1000 kbps
-STREAM_FREQUENCY = 10 # Stream frequency set to the servo. Data will be fed back at this rate
-INPUT_COMMAND_FREQUENCY = 0.01 # seconds between serial input checks (read is non-blocking)
-MOTOR_DURATION = 4
-LAST_MOTOR_TIME = 0
+BAUDRATE = int(os.getenv('BAUD_RATE', 1_000_000))   # CAN/BAUDRATE 
+# Stream frequency set to the servo. Data will be fed back at this rate
+STREAM_FREQUENCY = int(os.getenv('STREAM_FREQUENCY', 10))
+# seconds between serial input checks (read is non-blocking)
+INPUT_COMMAND_FREQUENCY = float(os.getenv("INPUT_COMMAND_FREQUENCY", 0.01))
+MAX_FRAMES_PER_PASS = int(os.getenv('MAX_FRAMES_PER_PASS', 8))   # cap on frames read per loop pass, so sending is never starved
 LAST_INPUT_TIME = 0
-MAX_FRAMES_PER_PASS = 8   # cap on frames read per loop pass, so sending is never starved
-PRINT_INTERVAL = 2      # seconds between status prints (10 Hz)
 
 # ---- Servo registers -------------------------------------------------------
 REG_POSITION = 0x0C      # current position, 0..16383 (4096 = 90 deg)
@@ -49,11 +56,12 @@ REG_RUN_MODE = 0x44      # current run mode. 0 ... 3, needs resetting after chan
 REG_SAVE_CHANGES = 0x70  # write 0xFFFF to this before shutdown to save the changes
 REG_POWER_CONFIG = 0x46  # E-stop on bits 10-9, software reset on bit 0
 REG_STREAM_MODE = 0x30   # Enable stream mode. 0 = OFF, 1 = ON
-REG_STREAM_TIME = 0x2E   # Stream interval. 1-10,000/us. 10,001 - 11,000 (val - 10,000)/Hz  
-REG_STREAM_ADDR_0 = 0xE2 # Addresses 1,2 to feed in stream. 
-REG_STREAM_ADDR_1 = 0xE4 # Addresses 3,4 to feed in stream. 
-REG_STREAM_ADDR_2 = 0xE6 # Addresses 5,6 to feed in stream. 
-REG_STREAM_ADDR_3 = 0xE8 # Addresses 7,8 to feed in stream. 
+# Stream interval. 1-10,000/us. 10,001 - 11,000 (val - 10,000)/Hz
+REG_STREAM_TIME = 0x2E
+REG_STREAM_ADDR_0 = 0xE2  # Addresses 1,2 to feed in stream.
+REG_STREAM_ADDR_1 = 0xE4  # Addresses 3,4 to feed in stream.
+REG_STREAM_ADDR_2 = 0xE6  # Addresses 5,6 to feed in stream.
+REG_STREAM_ADDR_3 = 0xE8  # Addresses 7,8 to feed in stream.
 REG_TORQUE = 0x10        # Motor PWM Duty. 4096 = 100%
 REG_VOLTAGE = 0x12       # Motor Voltage. 100 = 1V
 
@@ -116,9 +124,10 @@ spi = board.SPI()
 can_bus = CAN(spi, cs, baudrate=BAUDRATE)
 
 
-serial_port = usb_cdc.data # writes over to /dev/ttyACM1
+serial_port = usb_cdc.data  # writes over to /dev/ttyACM1
 if serial_port is None:
-    raise RuntimeError("usb_cdc.data is disabled: check boot.py and hard-reset the board")
+    raise RuntimeError(
+        "usb_cdc.data is disabled: check boot.py and hard-reset the board")
 serial_port.timeout = 0     # never block the main loop on serial reads
 # Accepted instructions: first byte -> total frame length.
 #   'W' two-register write: ['W', id, addrA, A_lo, A_hi, addrB, B_lo, B_hi]
@@ -139,10 +148,11 @@ def next_frame_start(buf, start):
 
 
 def DEG_TO_POS(degrees):
-    return ( int(degrees % 360 * 4096 / 90), int(degrees / 360) )
+    return (int(degrees % 360 * 4096 / 90), int(degrees / 360))
 
 # i = 0
 # targets = (DEG_TO_POS(400), DEG_TO_POS(200))
+
 
 with can_bus.listen(timeout=0.1) as listener:
     frames = 0          # stream frames handled since last status print
@@ -157,7 +167,6 @@ with can_bus.listen(timeout=0.1) as listener:
         #     target_angle = targets[i][0]
         #     target_turn = targets[i][1]
 
-            
         #     msg = write_pos_turn(SERVO_ID_1, SERVO_CAN_IDS[SERVO_ID_1], target_angle, target_turn)
         #     can_bus.send(msg)
 
@@ -167,8 +176,6 @@ with can_bus.listen(timeout=0.1) as listener:
         #     if i > 1: i = 0
         #     print(i, msg.data)
 
-
-    
         #    Non-blocking: buffer whatever bytes are waiting, then forward
         #    every complete 'W' (8-byte) or 'w' (5-byte) frame. Partial frames
         #    wait for more data.
@@ -190,7 +197,8 @@ with can_bus.listen(timeout=0.1) as listener:
                 # (a 'W'/'w' byte inside a data value has the wrong servo ID).
                 if frame_len is None or (sid != 0 and sid not in SERVO_CAN_IDS):
                     j = next_frame_start(rx_buf, 1)
-                    print(f"resync: dropped {j if j >= 0 else len(rx_buf)} byte(s)")
+                    print(
+                        f"resync: dropped {j if j >= 0 else len(rx_buf)} byte(s)")
                     rx_buf = rx_buf[j:] if j >= 0 else bytearray()
                     continue
                 if len(rx_buf) < frame_len:
@@ -199,9 +207,11 @@ with can_bus.listen(timeout=0.1) as listener:
                 rx_buf = rx_buf[frame_len:]
                 # Route to the addressed servo's CAN ID; broadcast (0) goes
                 # to every distinct CAN ID in use.
-                ids = set(SERVO_CAN_IDS.values()) if sid == 0 else (SERVO_CAN_IDS[sid],)
+                ids = set(SERVO_CAN_IDS.values()) if sid == 0 else (
+                    SERVO_CAN_IDS[sid],)
                 for can_id in ids:
-                    can_bus.send(Message(id=can_id, data=frame, extended=EXTENDED))
+                    can_bus.send(
+                        Message(id=can_id, data=frame, extended=EXTENDED))
 
         for _ in range(MAX_FRAMES_PER_PASS):
             if not listener.in_waiting():

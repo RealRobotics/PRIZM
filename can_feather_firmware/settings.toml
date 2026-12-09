@@ -1,21 +1,27 @@
-# each servo needs both an ID and a CAN_ID
-# the feather will not check whether the 
-# correct number of ids have been given, 
-# so please do be careful 
+# Each servo is numbered from 1 and needs SERVO_ID_n, SERVO_CAN_ID_n,
+# SERVO_ZERO_n, INA_ADDR_n and INA_ALERT_PIN_n.
+# The feather will not check whether the correct number of entries has been
+# given, so please do be careful.
+# settings.toml only supports integers and strings: write fractional values
+# as strings ("0.01"), code.py converts them.
 
-NUM_SERVOS = 2 # num servos in use
+NUM_SERVOS = 1 # num servos in use
 
-SERVO_ID_1 = 0x42 
-SERVO_ID_2 = 0x63
-
+SERVO_ID_1 = 0x42
 SERVO_CAN_ID_1 = 11
-SERVO_CAN_ID_2 = 10
-
 SERVO_ZERO_1 = 600
-SERVO_ZERO_2 = 600
+INA_ADDR_1 = 0x40          # INA260 I2C address (set by the A0/A1 jumpers)
+INA_ALERT_PIN_1 = "D5"     # board pin wired to this INA260's ALERT pin
 
-STALL_CURRENT = 3 # amperes
+# SERVO_ID_2 = 0x63
+# SERVO_CAN_ID_2 = 10
+# SERVO_ZERO_2 = 600
+# INA_ADDR_2 = 0x41
+# INA_ALERT_PIN_2 = "D6"
+
+STALL_CURRENT = "3"        # amperes; INA260 alert threshold
+STALL_EMG_MODE = 1         # E-stop mode on stall: 1 = free, 2 = hold, 3 = speed down
 BAUD_RATE = 1000000
 STREAM_FREQUENCY = 10
-INPUT_COMMAND_FREQUENCY = 0.01
+INPUT_COMMAND_FREQUENCY = "0.01"   # seconds between serial input checks
 MAX_FRAMES_PER_PASS = 8

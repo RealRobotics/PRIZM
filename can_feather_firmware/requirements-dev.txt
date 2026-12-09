@@ -4,3 +4,5 @@ circuitpython-stubs
 adafruit-circuitpython-mcp2515
 circup
 pyright
+adafruit-circuitpython-ina260
+adafruit-circuitpython-asyncio

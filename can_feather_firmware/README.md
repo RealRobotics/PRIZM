@@ -2,11 +2,11 @@
 
 This folder contains backups of the firmware for the [Adafruit Feather RP2040 CAN BUS](https://learn.adafruit.com/adafruit-rp2040-can-bus-feather/overview).
 
-To use this, connect the Feather through USB to your computer, copy the ```boot.py``` and ```code.py``` files in the ```CIRCUITPY``` directory and reset.
+To use this, connect the Feather through USB to your computer, copy the ```boot.py```, ```code.py``` and ```settings.toml``` files in the ```CIRCUITPY``` directory, install the libraries (`.venv/bin/circup install adafruit_mcp2515 adafruit_ina260 asyncio`) and reset.
 
 ## Developing without the board
 
-A local venv gives the editor (Pylance/pyright) CircuitPython stubs and the `adafruit_mcp2515` library, so imports, autocomplete and type checks work with the Feather unplugged. The code still only *runs* on the board.
+A local venv gives the editor (Pylance/pyright) CircuitPython stubs and the `adafruit_mcp2515`, `adafruit_ina260` and `asyncio` libraries, so imports, autocomplete and type checks work with the Feather unplugged. The code still only *runs* on the board.
 
 ```bash
 python3 -m virtualenv .venv        # or `python3 -m venv .venv` if python3-venv is installed
@@ -15,7 +15,19 @@ python3 -m virtualenv .venv        # or `python3 -m venv .venv` if python3-venv 
 .venv/bin/pyright                  # type-check boot.py and code.py
 ```
 
-`pyrightconfig.json` points the editor at `.venv`. Open this folder in VS Code, or select `.venv/bin/python` as the interpreter. When the board is plugged in, `.venv/bin/circup install adafruit_mcp2515` installs the library onto `CIRCUITPY`.
+`pyrightconfig.json` points the editor at `.venv`. Open this folder in VS Code, or select `.venv/bin/python` as the interpreter. When the board is plugged in, `.venv/bin/circup install adafruit_mcp2515 adafruit_ina260 asyncio` installs the libraries onto `CIRCUITPY`.
+
+## Current sensing and stall protection
+
+Each servo has an Adafruit INA260 on I2C (STEMMA QT). In `settings.toml`, each servo `n` sets `INA_ADDR_n`, the sensor's I2C address, and `INA_ALERT_PIN_n`, the board pin wired to that sensor's ALERT pin (for example `"D5"`).
+
+- **Reporting:** at `STREAM_FREQUENCY` the Feather sends each servo's current on the data port as `['v', servo_id, 0xF0, mA_lo, mA_hi]`. The value is signed mA. 0xF0 is not a real servo register: it only marks these frames.
+- **Stall:** the INA260 pulls ALERT low (latched) when the current goes over `STALL_CURRENT` amps. The Feather then:
+  - E-stops that servo by writing `STALL_EMG_MODE << 9` to `REG_POWER_CONFIG` (0x46). Mode 1 is free, 2 is hold, 3 is speed down.
+  - Prints the event on the console.
+  - Sends the current frame straight away.
+- **Re-arming:** once the current drops below the limit, the Feather clears the latch, so the next stall triggers again.
+- **Releasing the E-stop:** the Feather does not release it. The host releases it by sending `['w', servo_id, 0x46, 0x00, 0x00]`.
 
 ## Serial ports
 

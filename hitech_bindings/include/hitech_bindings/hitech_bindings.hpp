@@ -44,6 +44,7 @@ enum ReadTasks {
     VOLTAGE = e_VOLTAGE,    // 100 = 1.0V
     TORQUE = e_TORQUE,      // PWM out. 4095 = 100%
     VELOCITY = e_VELOCITY,  // posdiff/100msec
+    CURRENT = 0xF0,         // not a real address in the manual
     /**
      * @brief
      * Bit6:    Volt Very low
@@ -62,7 +63,7 @@ struct hitechData {
     uint8_t run_mode = SERVO_MODE;
     uint16_t currAngle = 0x00;  // Range 0 -> 360. 4096 = 90deg
     uint16_t currTurn = 0x00;   // 1 = 360deg
-    uint16_t currPos = 0x00;    // currTurn * 360 + currAngle
+    uint32_t currPos = 0x00;    // currTurn * 360 + currAngle
     uint16_t goalAngle = 0x00;  // Range 0 -> 360. 4096 = 90deg
     uint16_t goalTurn = 0x00;   // 1 = 360deg
     uint16_t goalPos = 0x00;    // currTurn * 360 + currAngle
@@ -86,6 +87,7 @@ struct hitechData {
     uint8_t stream_31 = 0x00;
 
     uint16_t e_stop = 0x00;
+    uint16_t current = 0x00;
 };
 
 typedef std::map<uint8_t, hitechData> hitechMap;
@@ -193,7 +195,7 @@ class HitechBindings : public rclcpp::Node {
     void setPositionCB_(const SetHitechPosition::Request::SharedPtr req,
                         SetHitechPosition::Response::SharedPtr res);
     void setTorqueLimitCB_(const SetLimitPWM::Request::SharedPtr req,
-                           SetLimitPWM::Response res);
+                           SetLimitPWM::Response::SharedPtr res);
     void posSubCB_(const HitechPosition& msg);
 
    public:

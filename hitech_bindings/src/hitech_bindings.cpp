@@ -314,6 +314,9 @@ void HitechBindings::readHandler(uint8_t servo_id, uint8_t addr,
             case ReadTasks::TORQUE:
                 servoMap_[servo_id].torque = data;
                 break;
+            case ReadTasks::CURRENT:
+                servoMap_[servo_id].current = data;
+                break;
             default:
                 RCLCPP_ERROR(this->get_logger(),
                              "Read register 0x%X is not in implemented list. "
@@ -333,18 +336,22 @@ void HitechBindings::publishServoInfo() {
     status.size = numServos_;
     status.motor_id.resize(numServos_);
     status.motor_pos.resize(numServos_);
+    status.motor_angle.resize(numServos_);
+    status.motor_turn.resize(numServos_);
     status.pwm.resize(numServos_);
     status.voltage.resize(numServos_);
+    status.current.resize(numServos_);
 
     int counter = 0;
     for (auto& [key, val] : servoMap_) {
         val.currPos = val.currAngle + val.currTurn * 4 * 4096;
-
+        status.motor_angle.at(counter) = val.currAngle;
+        status.motor_turn.at(counter) = val.currTurn;
         status.motor_pos.at(counter) = val.currPos;
         status.motor_id.at(counter) = key;
         status.pwm.at(counter) = val.torque;
         status.voltage.at(counter) = val.voltage;
-
+        status.current.at(counter) = val.current;
         counter++;
     }
 
@@ -624,7 +631,8 @@ void HitechBindings::posSubCB_(const HitechPosition& msg) {
 }
 
 void HitechBindings::setTorqueLimitCB_(
-    const SetLimitPWM::Request::SharedPtr req, SetLimitPWM::Response res) {
+    const SetLimitPWM::Request::SharedPtr req,
+    SetLimitPWM::Response::SharedPtr res) {
     for (int i = 0; i < req->size; i++) {
         int req_id = req->motor_id.at(i);
         uint16_t pwm_in = req->pwm_limit.at(i);
@@ -632,7 +640,7 @@ void HitechBindings::setTorqueLimitCB_(
             setTorqueLimit(req_id, pwm_in);
         }
     }
-    res.success = true;
+    res->success = true;
 }
 
 void HitechBindings::setTorqueLimit(uint8_t servo_id, uint16_t limit) {

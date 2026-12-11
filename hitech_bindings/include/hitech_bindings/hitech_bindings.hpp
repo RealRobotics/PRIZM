@@ -71,7 +71,7 @@ struct hitechData {
     uint16_t servoMin = 0;  // minimum total angle i.e. angle + turn * 360. hex.
     uint16_t servoMax = 720;   // max angle i.e. angle + turn * 360. hex.
     uint16_t servoZero = 360;  // zero angle i.e. angle + turn * 360. deg.
-    int16_t voltage = 0x00;    // 100 = 1.0V
+    uint16_t voltage = 0x00;   // 100 = 1.0V
     uint16_t torque = 0x00;    // PWM. 4095 = 100%
     uint16_t torqueMax = 0xFE;
     uint8_t stream_toggle = false;

@@ -5,4 +5,4 @@ uint16[] motor_angle
 uint16[] motor_turn
 uint8[] voltage
 uint8[] pwm
-uint16[] current
+int16[] current

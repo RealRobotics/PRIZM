@@ -7,6 +7,7 @@
 #include "prizm_interfaces/msg/hitech_position.hpp"
 #include "prizm_interfaces/msg/hitech_status.hpp"
 #include "prizm_interfaces/srv/detail/set_hitech_position__struct.hpp"
+#include "prizm_interfaces/srv/release_e_stop.hpp"
 #include "prizm_interfaces/srv/set_hitech_angle.hpp"
 #include "prizm_interfaces/srv/set_hitech_position.hpp"
 #include "prizm_interfaces/srv/set_limit_pwm.hpp"
@@ -34,7 +35,7 @@ enum WriteTasks {
     REG_STREAM_1 = e_STREAM_1,
     REG_STREAM_2 = e_STREAM_2,
     REG_STREAM_3 = e_STREAM_3,
-
+    REG_POWER_CONFIG = e_POWER,
     ERROR = 0xFF
 };
 
@@ -87,7 +88,9 @@ struct hitechData {
     uint8_t stream_31 = 0x00;
 
     uint16_t e_stop = 0x00;
-    uint16_t current = 0x00;
+    int16_t current = 0x00;
+    bool stalling = false;
+    int16_t current_limit = 3000;  // mA
 };
 
 typedef std::map<uint8_t, hitechData> hitechMap;
@@ -100,6 +103,7 @@ typedef prizm_interfaces::srv::SetHitechAngle SetHitechAngle;
 typedef prizm_interfaces::srv::SetStreamRegisters SetStreamRegisters;
 typedef prizm_interfaces::srv::SetHitechPosition SetHitechPosition;
 typedef prizm_interfaces::srv::SetLimitPWM SetLimitPWM;
+typedef prizm_interfaces::srv::ReleaseEStop ReleaseEStop;
 
 class HitechBindings : public rclcpp::Node {
    private:
@@ -160,7 +164,7 @@ class HitechBindings : public rclcpp::Node {
     int numServos_, numMotors_;
     std::string paramNamespace_ = "hitech_driver";
     std::vector<int64_t> servoMins_, servoMaxs_, servoZeros_;
-    std::vector<int64_t> speedMins_, speedMaxs_, torqueMaxs_;
+    std::vector<int64_t> speedMins_, speedMaxs_, torqueMaxs_, stallCurrents_;
     std::vector<int64_t> servoIds_, motorIds_;
     // bytes received from the Feather that don't yet form a complete frame
     std::vector<uint8_t> rxBuf_;
@@ -182,7 +186,7 @@ class HitechBindings : public rclcpp::Node {
     rclcpp::Service<SetStreamRegisters>::SharedPtr setStreamSrv_;
     rclcpp::Service<SetHitechPosition>::SharedPtr setPositionSrv_;
     rclcpp::Service<SetLimitPWM>::SharedPtr setTorqueLimitSrv_;
-
+    rclcpp::Service<ReleaseEStop>::SharedPtr releaseEStopSrv_;
     // clients
 
     // callbacks
@@ -196,6 +200,8 @@ class HitechBindings : public rclcpp::Node {
                         SetHitechPosition::Response::SharedPtr res);
     void setTorqueLimitCB_(const SetLimitPWM::Request::SharedPtr req,
                            SetLimitPWM::Response::SharedPtr res);
+    void releaseEStopCB_(const ReleaseEStop::Request::SharedPtr req,
+                         ReleaseEStop::Response::SharedPtr res);
     void posSubCB_(const HitechPosition& msg);
 
    public:

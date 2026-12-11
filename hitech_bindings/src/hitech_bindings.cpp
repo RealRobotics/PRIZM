@@ -28,7 +28,8 @@ void HitechBindings::initParameters() {
         {"servo_mins", std::vector<int64_t>()},
         {"servo_maxs", std::vector<int64_t>()},
         {"servo_zeros", std::vector<int64_t>()},
-        {"pwm_max", std::vector<int64_t>()}};
+        {"pwm_max", std::vector<int64_t>()},
+        {"stall_current", std::vector<int64_t>()}};
 
     auto motor_parameter_map = std::map<std::string, std::vector<int64_t>>{
         {"speed_mins", std::vector<int64_t>()},
@@ -52,6 +53,9 @@ void HitechBindings::initParameters() {
 
     torqueMaxs_ =
         this->get_parameter(paramNamespace_ + ".pwm_max").as_integer_array();
+
+    stallCurrents_ = this->get_parameter(paramNamespace_ + ".stall_current")
+                         .as_integer_array();
 
     // instances IDs parameters
     auto ids_parameter_map = std::map<std::string, std::vector<int64_t>>{
@@ -78,13 +82,15 @@ void HitechBindings::initContainers() {
         } else if (numServos_ != (int)servoMins_.size() ||
                    numServos_ != (int)servoMaxs_.size() ||
                    numServos_ != (int)servoZeros_.size() ||
-                   numServos_ != (int)torqueMaxs_.size()) {
-            RCLCPP_ERROR(this->get_logger(),
-                         "Mismatch in number of servos: %d and number of "
-                         "limits: Min %d Max %d Zero %d, PWM Max %d",
-                         numServos_, (int)servoMins_.size(),
-                         (int)servoMaxs_.size(), (int)servoZeros_.size(),
-                         (int)torqueMaxs_.size());
+                   numServos_ != (int)torqueMaxs_.size() ||
+                   numServos_ != (int)stallCurrents_.size()) {
+            RCLCPP_ERROR(
+                this->get_logger(),
+                "Mismatch in number of servos: %d and number of "
+                "limits: Min %d Max %d Zero %d, PWM Max %d Stall Current %d",
+                numServos_, (int)servoMins_.size(), (int)servoMaxs_.size(),
+                (int)servoZeros_.size(), (int)torqueMaxs_.size(),
+                (int)stallCurrents_.size());
             throw std::runtime_error("ServoLimitsNumMismatch");
         } else {
             hitechData servo_default;
@@ -92,10 +98,10 @@ void HitechBindings::initContainers() {
             for (int i = 0; i < numServos_; i++) {
                 servo_default.servoMin = degToPosHex(servoMins_.at(i));
                 servo_default.servoMax = degToPosHex(servoMaxs_.at(i));
-
+                servo_default.current_limit = stallCurrents_.at(i);
                 /**
                  * @note yes we are not calling degToPosHex on purpose here.
-                 * We are checking the min and max positionsevery time we
+                 * We are checking the min and max positions every time we
                  * receive an input, while the zeros are never checked against.
                  * Rather, the zeros are used at startup and shutdown so it's
                  * easier to directly translate them into deg,turn pairs in the
@@ -165,6 +171,10 @@ void HitechBindings::initServices() {
     setPositionSrv_ = this->create_service<SetHitechPosition>(
         "/set_position",
         std::bind(&HitechBindings::setPositionCB_, this, std::placeholders::_1,
+                  std::placeholders::_2));
+    releaseEStopSrv_ = this->create_service<ReleaseEStop>(
+        "/release_e_stop",
+        std::bind(&HitechBindings::releaseEStopCB_, this, std::placeholders::_1,
                   std::placeholders::_2));
 }
 
@@ -316,6 +326,9 @@ void HitechBindings::readHandler(uint8_t servo_id, uint8_t addr,
                 break;
             case ReadTasks::CURRENT:
                 servoMap_[servo_id].current = data;
+                if (data > servoMap_[servo_id].current_limit) {
+                    servoMap_[servo_id].stalling = true;
+                }
                 break;
             default:
                 RCLCPP_ERROR(this->get_logger(),
@@ -647,4 +660,16 @@ void HitechBindings::setTorqueLimit(uint8_t servo_id, uint16_t limit) {
     publishSerialCommand(
         singleWriteBuilder(WriteTasks::TORQUE_LIMIT, servo_id, limit));
     servoMap_.at(servo_id).torqueMax = limit;
+}
+
+void HitechBindings::releaseEStopCB_(const ReleaseEStop::Request::SharedPtr req,
+                                     ReleaseEStop::Response::SharedPtr res) {
+    for (int i = 0; i < req->size; i++) {
+        int req_id = req->servo_id.at(i);
+        if (servoMap_.find(req_id) != servoMap_.end()) {
+            servoMap_[req_id].stalling = false;
+            publishSerialCommand(
+                singleWriteBuilder(WriteTasks::REG_POWER_CONFIG, req_id, 0));
+        }
+    }
 }

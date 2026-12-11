@@ -21,6 +21,7 @@ set(msg_files
 )
 
 set(srv_files
+    "srv/ReleaseEStop.srv"
     "srv/GetClawExtension.srv"
     "srv/GetHitechAngle.srv"
     "srv/SetClawExtension.srv"

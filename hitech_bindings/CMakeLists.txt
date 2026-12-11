@@ -25,6 +25,7 @@ ament_target_dependencies(hitech_driver
   rclcpp
   std_msgs
   udp_msgs
+  std_srvs
 )
 
 install(TARGETS

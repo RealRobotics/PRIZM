@@ -26,8 +26,7 @@ Each servo has an Adafruit INA260 on I2C (STEMMA QT). In `settings.toml`, each s
   - E-stops that servo by writing `STALL_EMG_MODE << 9` to `REG_POWER_CONFIG` (0x46). Mode 1 is free, 2 is hold, 3 is speed down.
   - Prints the event on the console.
   - Sends the current frame straight away.
-- **Re-arming:** once the current drops below the limit, the Feather clears the latch, so the next stall triggers again.
-- **Releasing the E-stop:** the Feather does not release it. The host releases it by sending `['w', servo_id, 0x46, 0x00, 0x00]`.
+- **Releasing and re-arming:** once the current has stayed below the limit for `STALL_RELEASE_DELAY` seconds, the Feather writes 0 to `REG_POWER_CONFIG` to release the E-stop. It then clears the latch, so the next stall triggers again. Set `STALL_AUTO_RELEASE = 0` to leave the E-stop on instead. The host then releases it by sending `['w', servo_id, 0x46, 0x00, 0x00]`.
 
 ## Serial ports
 

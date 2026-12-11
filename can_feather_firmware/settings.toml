@@ -21,6 +21,9 @@ INA_ALERT_PIN_1 = "D5"     # board pin wired to this INA260's ALERT pin
 
 STALL_CURRENT = "3"        # amperes; INA260 alert threshold
 STALL_EMG_MODE = 1         # E-stop mode on stall: 1 = free, 2 = hold, 3 = speed down
+INA_AVERAGING = 4          # samples per INA260 reading (1,4,16,64,...): higher ignores short spikes
+STALL_AUTO_RELEASE = 1     # 1 = Feather releases the E-stop, 0 = leave it to the host
+STALL_RELEASE_DELAY = "1.0"  # seconds the current must stay below STALL_CURRENT before release
 BAUD_RATE = 1000000
 STREAM_FREQUENCY = 10
 INPUT_COMMAND_FREQUENCY = "0.01"   # seconds between serial input checks

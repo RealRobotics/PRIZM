@@ -48,6 +48,15 @@ STALL_CURRENT = _getenv_float('STALL_CURRENT', "3")  # amperes
 # Emergency mode written to REG_POWER_CONFIG bits 10:9 on a stall:
 # 1 = free (no torque), 2 = hold, 3 = speed down
 STALL_EMG_MODE = int(os.getenv('STALL_EMG_MODE', 1))
+# INA260 samples averaged per reading: 1, 4, 16, 64, 128, 256, 512 or 1024.
+# The ALERT compares the averaged value, so more averaging ignores shorter
+# spikes (e.g. motor inrush). Each reading takes about 2.2 ms x this count.
+INA_AVERAGING = int(os.getenv('INA_AVERAGING', 4))
+# After a stall, release the E-stop once the current has stayed below
+# STALL_CURRENT for STALL_RELEASE_DELAY seconds. With 0, the host must release
+# it by writing 0 to REG_POWER_CONFIG.
+STALL_AUTO_RELEASE = int(os.getenv('STALL_AUTO_RELEASE', 1))
+STALL_RELEASE_DELAY = _getenv_float('STALL_RELEASE_DELAY', "1.0")
 
 # One entry per servo, numbered from 1 in settings.toml (SERVO_ID_1, ...).
 # Each servo has its own INA260 (I2C address) and ALERT pin.
@@ -76,7 +85,8 @@ REG_TURN_NEW = 0x24      # target turns, -32760..32760 (Multi-Turn mode only)
 REG_RUN_MODE = 0x44      # current run mode. 0 ... 3, needs resetting after changing
 REG_SAVE_CHANGES = 0x70  # write 0xFFFF to this before shutdown to save the changes
 # E-stop on bits 10-9 (0=normal, 1=free, 2=hold, 3=speed down), software reset
-# on bit 0, other bits reserved (keep 0). Write 0 to release an E-stop.
+# on bit 0, other bits reserved (keep 0). Write 0 to release an E-stop
+# (set_emg_mode(servo, 0)).
 REG_POWER_CONFIG = 0x46
 REG_STREAM_MODE = 0x30   # Enable stream mode. 0 = OFF, 1 = ON
 # Stream interval. 1-10,000/us. 10,001 - 11,000 (val - 10,000)/Hz
@@ -166,11 +176,19 @@ serial_port.timeout = 0     # never block on serial reads
 INA_MASK_OVERCURRENT = 1 << 15
 INA_MASK_LATCH = 1 << 0
 STALL_LIMIT_MA = STALL_CURRENT * 1000
+INA_AVERAGING_CODES = {
+    1: AveragingCount.COUNT_1, 4: AveragingCount.COUNT_4,
+    16: AveragingCount.COUNT_16, 64: AveragingCount.COUNT_64,
+    128: AveragingCount.COUNT_128, 256: AveragingCount.COUNT_256,
+    512: AveragingCount.COUNT_512, 1024: AveragingCount.COUNT_1024,
+}
+if INA_AVERAGING not in INA_AVERAGING_CODES:
+    raise RuntimeError(f"INA_AVERAGING must be one of {sorted(INA_AVERAGING_CODES)}")
 
 i2c = board.I2C()
 for s in SERVOS:
     ina = INA260(i2c, address=s["ina_addr"])
-    ina.averaging_count = AveragingCount.COUNT_4
+    ina.averaging_count = INA_AVERAGING_CODES[INA_AVERAGING]
     ina.alert_limit = int(STALL_LIMIT_MA / INA260_MA_PER_LSB)
     # one write: over-current alert, latched, active-low polarity
     ina.mask_enable = INA_MASK_OVERCURRENT | INA_MASK_LATCH
@@ -182,6 +200,10 @@ alert_keys = keypad.Keys(
     tuple(getattr(board, s["alert_pin"]) for s in SERVOS),
     value_when_pressed=False,   # ALERT is active low
     pull=True,                  # ALERT is open drain: needs a pull-up
+    # The alert is latched, so no debouncing is needed: scan every 2 ms
+    # (default 20 ms) and react on the first low reading.
+    interval=0.002,
+    debounce_threshold=1,
 )
 
 
@@ -279,26 +301,45 @@ async def current_stream():
         await asyncio.sleep(period)
 
 
-def estop(servo):
-    """Put a servo into emergency mode STALL_EMG_MODE. The host releases it
-    by writing 0 to REG_POWER_CONFIG: ['w', sid, 0x46, 0x00, 0x00]."""
+def set_emg_mode(servo, mode):
+    """Write emergency mode `mode` to a servo's REG_POWER_CONFIG bits 10:9.
+    0 = normal (releases an E-stop), 1 = free, 2 = hold, 3 = speed down."""
     data = struct.pack("<BBBH", ord('w'), servo["sid"],
-                       REG_POWER_CONFIG, (STALL_EMG_MODE & 0x3) << 9)
+                       REG_POWER_CONFIG, (mode & 0x3) << 9)
     can_bus.send(Message(id=servo["can_id"], data=data, extended=EXTENDED))
 
 
 async def clear_when_recovered(servo):
-    """Wait for the current to drop below the limit, then clear the INA260's
-    latched alert so the next stall is reported again."""
-    while servo["ina"].current >= STALL_LIMIT_MA:
-        await asyncio.sleep(1 / STREAM_FREQUENCY)
+    """Wait until the current has stayed below the limit for
+    STALL_RELEASE_DELAY seconds, then release the E-stop (if
+    STALL_AUTO_RELEASE) and clear the INA260's latched alert so the next
+    stall is reported again."""
+    period = 1 / STREAM_FREQUENCY
+    below_since = None
+    while True:
+        now = time.monotonic()
+        if servo["ina"].current >= STALL_LIMIT_MA:
+            below_since = None
+        elif below_since is None:
+            below_since = now
+        elif now - below_since >= STALL_RELEASE_DELAY:
+            break
+        await asyncio.sleep(period)
+
+    sid = servo["sid"]
+    if STALL_AUTO_RELEASE:
+        set_emg_mode(servo, 0)
+        print(f"servo 0x{sid:02X}: current below {STALL_CURRENT} A for "
+              f"{STALL_RELEASE_DELAY} s, E-stop released")
+    else:
+        print(f"servo 0x{sid:02X}: current below {STALL_CURRENT} A, "
+              "E-stop left on for the host to release")
     _ = servo["ina"].alert_function_flag    # reading Mask/Enable clears the latch
     servo["stalled"] = False
     # If the current went over again straight away, ALERT may never have been
     # seen going high, so no new press event would come. reset() re-reports
     # any pin still held low as a fresh press (stalled servos ignore it).
     alert_keys.reset()
-    print(f"servo 0x{servo['sid']:02X}: current back below {STALL_CURRENT} A")
 
 
 async def stall_monitor():
@@ -315,11 +356,14 @@ async def stall_monitor():
         if servo["stalled"]:
             continue
         servo["stalled"] = True
-        estop(servo)
+        set_emg_mode(servo, STALL_EMG_MODE)
+        # The INA260 does not keep the reading that tripped the alert, and
+        # this one is taken after the E-stop, so it can be below the limit.
         current_ma = servo["ina"].current
         send_current(servo, current_ma)
-        print(f"STALL servo 0x{servo['sid']:02X}: {current_ma:.0f} mA "
-              f"> {STALL_CURRENT} A, E-stop mode {STALL_EMG_MODE}")
+        print(f"STALL servo 0x{servo['sid']:02X}: alert, current went over "
+              f"{STALL_CURRENT} A (now {current_ma:.0f} mA), "
+              f"E-stop mode {STALL_EMG_MODE}")
         asyncio.create_task(clear_when_recovered(servo))
 
 

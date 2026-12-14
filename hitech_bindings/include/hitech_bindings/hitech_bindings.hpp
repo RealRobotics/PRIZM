@@ -113,8 +113,16 @@ class HitechBindings : public rclcpp::Node {
     void initSubscribers();
     void initPublishers();
     void initServices();
-    void zeroServos();
     void torqueLimits();
+
+    /**
+     * @brief Publisher matched callback. The first time /serial_write or
+     * udp_write gains a subscriber, sends the zero position and torque limit
+     * frames. Publishing earlier (e.g. from the constructor) is lost because
+     * DDS has not discovered the bridge yet.
+     */
+    void onWriteMatched_(rclcpp::MatchedInfo& info);
+    bool startupSent_ = false;
 
     // setters
     /**
@@ -125,7 +133,7 @@ class HitechBindings : public rclcpp::Node {
      * @param addr register the data came from
      * @param data data repacked into a single int
      */
-    void readHandler(uint8_t servo_id, uint8_t addr, uint16_t data);
+    void readHandler(uint8_t servo_id, uint8_t addr, int16_t data);
 
     /**
      * @brief Set the Stream Time for a servo and publish it downstream
@@ -208,6 +216,13 @@ class HitechBindings : public rclcpp::Node {
     HitechBindings() : Node("HitechBindings") {}
     HitechBindings(std::string& nodeName, rclcpp::NodeOptions& options);
     ~HitechBindings();
+
+    /**
+     * @brief Send every servo to its configured zero. Must be called while the
+     * rclcpp context is still valid (e.g. from a pre-shutdown callback), as
+     * publishes after rclcpp::shutdown() are silently dropped.
+     */
+    void zeroServos();
 
     // helpers
     std::vector<uint8_t> singleWriteBuilder(WriteTasks task, int id,

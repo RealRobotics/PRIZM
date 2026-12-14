@@ -8,11 +8,13 @@ HitechBindings::HitechBindings(std::string& nodeName,
     initSubscribers();
     initPublishers();
     initServices();
-    zeroServos();
-    torqueLimits();
+    // zeroServos() and torqueLimits() are sent from onWriteMatched_ once the
+    // bridge has subscribed; publishing here would be dropped.
 }
 
-HitechBindings::~HitechBindings() { zeroServos(); }
+// Zeroing on exit is done from a pre-shutdown callback in main: by the time
+// the destructor runs the context is invalid and publishes are dropped.
+HitechBindings::~HitechBindings() = default;
 
 void HitechBindings::initParameters() {
     // number of instances parameters
@@ -181,15 +183,30 @@ void HitechBindings::initServices() {
 void HitechBindings::initPublishers() {
     anglePub_ = this->create_publisher<HitechAngle>("HitechData", 10);
     positionPub_ = this->create_publisher<HitechPosition>("HitechPosition", 10);
-    serialPub_ = this->create_publisher<uint8Arr>("/serial_write", 10);
-    udpPub_ = this->create_publisher<udpPacket>("udp_write", 10);
+    rclcpp::PublisherOptions write_options;
+    write_options.event_callbacks.matched_callback = std::bind(
+        &HitechBindings::onWriteMatched_, this, std::placeholders::_1);
+    serialPub_ =
+        this->create_publisher<uint8Arr>("/serial_write", 10, write_options);
+    udpPub_ = this->create_publisher<udpPacket>("udp_write", 10, write_options);
     statusPub_ = this->create_publisher<HitechStatus>("HitechStatus", 10);
+}
+
+void HitechBindings::onWriteMatched_(rclcpp::MatchedInfo& info) {
+    if (info.current_count_change > 0 && !startupSent_) {
+        startupSent_ = true;
+        RCLCPP_INFO(this->get_logger(),
+                    "Write bridge connected, zeroing servos and setting "
+                    "torque limits");
+        zeroServos();
+        torqueLimits();
+    }
 }
 
 void HitechBindings::zeroServos() {
     for (auto const& [key, val] : servoMap_) {
-        int zero_angle = degToAngleHex(val.servoZero);
-        int zero_turn = degToTurnHex(val.servoZero);
+        uint16_t zero_angle = degToAngleHex(val.servoZero);
+        uint16_t zero_turn = degToTurnHex(val.servoZero);
         publishSerialCommand(doubleWriteBuilder(WriteTasks::NEW_POSITION,
                                                 WriteTasks::NEW_TURN, key,
                                                 zero_angle, zero_turn));
@@ -308,8 +325,7 @@ void HitechBindings::doubleReadHandler(const uint8Arr& msg) {
     readHandler(servo_id, reg2, data2);
 }
 
-void HitechBindings::readHandler(uint8_t servo_id, uint8_t addr,
-                                 uint16_t data) {
+void HitechBindings::readHandler(uint8_t servo_id, uint8_t addr, int16_t data) {
     if (servoMap_.find(servo_id) != servoMap_.end()) {
         switch (addr) {
             case ReadTasks::POSITION:

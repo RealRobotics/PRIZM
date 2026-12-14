@@ -6,3 +6,4 @@ uint16[] motor_turn
 uint8[] voltage
 uint8[] pwm
 int16[] current
+bool[] stalling

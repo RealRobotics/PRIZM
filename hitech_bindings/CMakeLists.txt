@@ -45,6 +45,7 @@ install(PROGRAMS
   scripts/joyControl.py
   scripts/setStreamingParams.py
   scripts/publishUDP.py
+  scripts/releaseEStop.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

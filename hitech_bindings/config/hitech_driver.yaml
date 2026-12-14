@@ -31,6 +31,10 @@ hitech_driver:
     - 100 # % of max output
     - 80  # % of max output
 
+    hitech_driver.stall_current:
+    - 1500 #mA
+    - 1500 #mA
+
     hitech_driver.profile_velocity: 0.0
 
     hitech_driver.profile_acceleration: 0.0

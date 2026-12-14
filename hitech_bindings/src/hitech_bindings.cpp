@@ -354,6 +354,7 @@ void HitechBindings::publishServoInfo() {
     status.pwm.resize(numServos_);
     status.voltage.resize(numServos_);
     status.current.resize(numServos_);
+    status.stalling.resize(numServos_);
 
     int counter = 0;
     for (auto& [key, val] : servoMap_) {
@@ -365,6 +366,7 @@ void HitechBindings::publishServoInfo() {
         status.pwm.at(counter) = val.torque;
         status.voltage.at(counter) = val.voltage;
         status.current.at(counter) = val.current;
+        status.stalling.at(counter) = val.stalling;
         counter++;
     }
 
@@ -667,9 +669,13 @@ void HitechBindings::releaseEStopCB_(const ReleaseEStop::Request::SharedPtr req,
     for (int i = 0; i < req->size; i++) {
         int req_id = req->servo_id.at(i);
         if (servoMap_.find(req_id) != servoMap_.end()) {
+            publishSerialCommand(doubleWriteBuilder(
+                WriteTasks::NEW_POSITION, WriteTasks::NEW_TURN, req_id,
+                servoMap_[req_id].currPos, servoMap_[req_id].currTurn));
             servoMap_[req_id].stalling = false;
             publishSerialCommand(
                 singleWriteBuilder(WriteTasks::REG_POWER_CONFIG, req_id, 0));
         }
     }
+    res->success = true;
 }

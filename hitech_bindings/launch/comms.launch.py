@@ -3,16 +3,12 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
-from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
     serial_config = PathJoinSubstitution(
         [FindPackageShare('hitech_bindings'), 'config', 'serial_config.yaml']
-    )
-    motor_config = PathJoinSubstitution(
-        [FindPackageShare('hitech_bindings'), 'config', 'hitech_driver.yaml']
     )
     transport = LaunchConfiguration('transport')
 
@@ -40,12 +36,5 @@ def generate_launch_description():
             launch_arguments={'params_file': serial_config}.items(),
             condition=IfCondition(
                 PythonExpression(["'", transport, "' == 'serial'"])),
-        ),
-        Node(
-            package='hitech_bindings',
-            executable='hitech_driver',
-            parameters=[
-                motor_config
-            ]
-        ),
+        )
     ])

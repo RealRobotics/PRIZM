@@ -429,15 +429,38 @@ void HitechBindings::setPositionCB_(
     res->positions.resize(num_incoming_positions);
     for (int i = 0; i < num_incoming_positions; i++) {
         int servo_id = req->hitech_position.motor_id[i];
-        int position = req->hitech_position.motor_pos[i];
-        position = position * 90 / 4096;
-        int turn = position / 360;
-        int angle = position % 360;
-        auto instruction =
-            doubleWriteBuilder(WriteTasks::NEW_POSITION, WriteTasks::NEW_TURN,
-                               servo_id, angle, turn);
-        publishSerialCommand(instruction);
-        res->positions[i] = position;
+        if (servoMap_.find(servo_id) != servoMap_.end()) {
+            int position = req->hitech_position.motor_pos[i];
+            bool lower_check =
+                checkLowerLimit(position, servoMap_.at(servo_id).servoMin);
+            bool upper_check =
+                checkUpperLimit(position, servoMap_.at(servo_id).servoMax);
+            if (!lower_check) {
+                RCLCPP_WARN(this->get_logger(),
+                            "PosSubCb: id: %d, position %d requested was out "
+                            "of bounds LB: %d. Ignoring instruction",
+                            servo_id, position, servoMap_.at(i).servoMin);
+            } else if (!upper_check) {
+                RCLCPP_WARN(this->get_logger(),
+                            "PosSubCb: id: %d, position %d requested was out "
+                            "of bounds UB: %d. Ignoring instruction",
+                            servo_id, position, servoMap_.at(i).servoMax);
+            } else {
+                int angle = position % 16384;
+                int turn = position / 16384;
+
+                servoMap_.at(servo_id).goalTurn = turn;
+                publishSerialCommand(doubleWriteBuilder(
+                    WriteTasks::NEW_POSITION, WriteTasks::NEW_TURN, servo_id,
+                    angle, turn));
+            }
+            res->positions[i] = position;
+        } else {
+            RCLCPP_ERROR(this->get_logger(),
+                         "Servo ID: %x is not in instantiated list. Command "
+                         "will be ignored",
+                         servo_id);
+        }
     }
     res->success = true;
 }

@@ -7,11 +7,6 @@ motor_driver_test:
       - 0x10
       - 0x21
 
-    # hitech_driver.motor_ids:
-    #   - 0x06
-    #   - 0x09
-    #   - 0x04
-
     hitech_driver.servo_mins:
       - 10
       - 0
@@ -30,3 +25,7 @@ motor_driver_test:
     hitech_driver.pwm_max:
     - 100 # % of max output
     - 80  # % of max output
+
+    hitech_driver.stall_current:
+    - 1500 #mA
+    - 1500 #mA

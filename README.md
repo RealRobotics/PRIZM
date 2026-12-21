@@ -79,7 +79,7 @@ subgraph Onboard
  NAV <--> FD
  FD <-- SPI --> CB
  HTB -- $$\boldsymbol{\Theta}_d \in \mathbb{R}^{n \times m}$$ --> SE
- I2C -- $$\mathbf{I}_z \in \mathbb{R}^{m \times n}$$ --> NAV
+ I2C -- $$\mathbf{I}_z \in \mathbb{R}^{m \times n}$$ --> FD
   NAV --> SE
 end
 

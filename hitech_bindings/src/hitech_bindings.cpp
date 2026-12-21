@@ -162,9 +162,10 @@ void HitechBindings::initSubscribers() {
 }
 
 void HitechBindings::initServices() {
-    setAngleSrv_ = this->create_service<SetHitechAngle>(
-        "/set_angle", std::bind(&HitechBindings::setAngleCB_, this,
-                                std::placeholders::_1, std::placeholders::_2));
+    // setAngleSrv_ = this->create_service<SetHitechAngle>(
+    //     "/set_angle", std::bind(&HitechBindings::setAngleCB_, this,
+    //                             std::placeholders::_1,
+    //                             std::placeholders::_2));
 
     setStreamSrv_ = this->create_service<SetStreamRegisters>(
         "/set_stream_params",
@@ -402,25 +403,27 @@ void HitechBindings::publishSerialCommand(std::vector<uint8_t> message) {
     udpPub_->publish(packet);
 }
 
-void HitechBindings::setAngleCB_(const SetHitechAngle::Request::SharedPtr req,
-                                 SetHitechAngle::Response::SharedPtr res) {
-    // get the data out of the request
-    int num_incoming_angles = req->hitech_angle.size;
-    res->positions.resize(num_incoming_angles);
+// void HitechBindings::setAngleCB_(const SetHitechAngle::Request::SharedPtr
+// req,
+//                                  SetHitechAngle::Response::SharedPtr res) {
+//     // get the data out of the request
+//     int num_incoming_angles = req->hitech_angle.size;
+//     res->positions.resize(num_incoming_angles);
 
-    for (int i = 0; i < num_incoming_angles; i++) {
-        int servo_id = req->hitech_angle.motor_id[i];
-        int target_angle = req->hitech_angle.motor_angle[i];
-        int target_turn = req->hitech_angle.motor_turn[i];
-        auto instruction =
-            doubleWriteBuilder(WriteTasks::NEW_POSITION, WriteTasks::NEW_TURN,
-                               servo_id, target_angle, target_turn);
-        // res->angles
-        res->positions[i] = target_angle / 4096 * 90 + target_turn * 360;
-        publishSerialCommand(instruction);
-    }
-    res->success = true;
-}
+//     for (int i = 0; i < num_incoming_angles; i++) {
+//         int servo_id = req->hitech_angle.motor_id[i];
+//         int target_angle = req->hitech_angle.motor_angle[i];
+//         int target_turn = req->hitech_angle.motor_turn[i];
+//         auto instruction =
+//             doubleWriteBuilder(WriteTasks::NEW_POSITION,
+//             WriteTasks::NEW_TURN,
+//                                servo_id, target_angle, target_turn);
+//         // res->angles
+//         res->positions[i] = target_angle / 4096 * 90 + target_turn * 360;
+//         publishSerialCommand(instruction);
+//     }
+//     res->success = true;
+// }
 
 void HitechBindings::setPositionCB_(
     const SetHitechPosition::Request::SharedPtr req,

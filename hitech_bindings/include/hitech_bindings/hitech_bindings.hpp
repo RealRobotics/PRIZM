@@ -190,7 +190,7 @@ class HitechBindings : public rclcpp::Node {
     rclcpp::Subscription<HitechPosition>::SharedPtr hitechPosSub_;
 
     // services
-    rclcpp::Service<SetHitechAngle>::SharedPtr setAngleSrv_;
+    // rclcpp::Service<SetHitechAngle>::SharedPtr setAngleSrv_;
     rclcpp::Service<SetStreamRegisters>::SharedPtr setStreamSrv_;
     rclcpp::Service<SetHitechPosition>::SharedPtr setPositionSrv_;
     rclcpp::Service<SetLimitPWM>::SharedPtr setTorqueLimitSrv_;
@@ -200,8 +200,8 @@ class HitechBindings : public rclcpp::Node {
     // callbacks
     void serialReadCB_(const uint8Arr& msg);
     void udpReadCB_(const udpPacket& msg);
-    void setAngleCB_(const SetHitechAngle::Request::SharedPtr req,
-                     SetHitechAngle::Response::SharedPtr res);
+    // void setAngleCB_(const SetHitechAngle::Request::SharedPtr req,
+    //                  SetHitechAngle::Response::SharedPtr res);
     void setStreamCB_(const SetStreamRegisters::Request::SharedPtr req,
                       SetStreamRegisters::Response::SharedPtr res);
     void setPositionCB_(const SetHitechPosition::Request::SharedPtr req,

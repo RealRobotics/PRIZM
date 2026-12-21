@@ -1,6 +1,5 @@
 hitech_driver:
   ros__parameters:
-    hitech_driver.device_addr : "/dev/ttyUSB2"
     hitech_driver.num_servos: 2
     hitech_driver.num_motors: 1
     hitech_driver.servo_ids:
@@ -34,9 +33,3 @@ hitech_driver:
     hitech_driver.stall_current:
     - 1500 #mA
     - 1500 #mA
-
-    hitech_driver.profile_velocity: 0.0
-
-    hitech_driver.profile_acceleration: 0.0
-    # servo_min: 0
-    # servo_max: 360

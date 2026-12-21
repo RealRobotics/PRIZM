@@ -14,7 +14,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'transport', default_value='serial',
+            'transport', default_value='udp',
             choices=['udp', 'serial'],
             description='udp: Feather on the Navigator via its UDP bridge; '
                         'serial: Feather plugged into this machine over USB'

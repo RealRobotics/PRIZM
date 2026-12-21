@@ -54,10 +54,12 @@ def main(args, ros_args=None):
 def parse_args():
 
     parser = argparse.ArgumentParser()
-    parser.add_argument('--angle', '-a', type=int, help='target angle in hex form', default=4095)
-    parser.add_argument('--turn', '-t', type=int, help='target turn', default=0)
-    parser.add_argument('--servo_id', '-sid', type=int, help='servo id', default=0)
-    parser.add_argument('--can_id', '-cid', type=int, help='can id', default=0)
+    parser.add_argument('--angle', '-a', type=int,
+                        help='target angle in hex form', default=4095)
+    parser.add_argument('--turn', '-t', type=int,
+                        help='target turn', default=0)
+    parser.add_argument('--servo_id', '-sid', type=int,
+                        help='servo id', default=0)
 
     args = parser.parse_args()
     return args

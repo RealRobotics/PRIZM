@@ -1,6 +1,5 @@
 motor_driver_test:
   ros__parameters:
-    hitech_driver.device_addr : "/dev/ttyUSB2"
     hitech_driver.num_servos: 2
     hitech_driver.num_motors: 0
     hitech_driver.servo_ids:

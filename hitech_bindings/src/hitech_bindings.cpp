@@ -181,7 +181,7 @@ void HitechBindings::initServices() {
 }
 
 void HitechBindings::initPublishers() {
-    anglePub_ = this->create_publisher<HitechAngle>("HitechData", 10);
+    // anglePub_ = this->create_publisher<HitechAngle>("HitechData", 10);
     positionPub_ = this->create_publisher<HitechPosition>("HitechPosition", 10);
     rclcpp::PublisherOptions write_options;
     write_options.event_callbacks.matched_callback = std::bind(

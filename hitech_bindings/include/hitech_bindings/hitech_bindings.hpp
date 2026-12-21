@@ -178,7 +178,7 @@ class HitechBindings : public rclcpp::Node {
     std::vector<uint8_t> rxBuf_;
     static constexpr size_t RX_BUF_MAX = 256;
     // publishers
-    rclcpp::Publisher<HitechAngle>::SharedPtr anglePub_;
+    // rclcpp::Publisher<HitechAngle>::SharedPtr anglePub_;
     rclcpp::Publisher<uint8Arr>::SharedPtr serialPub_;
     rclcpp::Publisher<udpPacket>::SharedPtr udpPub_;
     rclcpp::Publisher<HitechPosition>::SharedPtr positionPub_;

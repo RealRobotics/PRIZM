@@ -7,11 +7,11 @@ This guide should help you both understand how the stack functions (at time of w
 * [Quick Setup Guide](#quick-setup-guide)
 * [Packages overview](#package-overview)
 * [Dependencies](#dependencies)
-* Topside
-    * Nodes and Executables
-    * Launch Files
-    * Topics and Services
-    * Control Overview
+* [Topside](Topside.md)
+    * [Nodes and Executables](Topside.md#nodes-and-executables)
+    * [Launch Files](Topside.md#launch-files)
+    * [Topics and Services](Topside.md#topics-and-services)
+    * [Control Overview](Topside.md#control-overview)
 * Bottomside
     * Navigator side programs
     * Feather side programs
@@ -106,9 +106,9 @@ Launch files and configurations for an off-the-shelf SLAM package
 Placeholder. Will run the odometry based on the motor states.
 
 ## Dependencies
-Importantly, I am assuming you already have ROS2 Humble installed on a Native Ubuntu 24 install (everything will work with WSL2, except the joystick control).
+Importantly, I am assuming you already have ROS2 Jazzy installed on a Native Ubuntu 24 install (everything will work with WSL2, except the joystick control).
 
-As of time of writing, there is no major outside dependencies on the code that a quick rosdep call won't fix. Do make sure you have [rosdep installed](https://docs.ros.org/en/humble/Tutorials/Intermediate/Rosdep.html#how-do-i-use-the-rosdep-tool).
+As of time of writing, there is no major outside dependencies on the code that a quick rosdep call won't fix. Do make sure you have [rosdep installed](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Rosdep.html#how-do-i-use-the-rosdep-tool).
 
 ```bash
 # in workspace folder

@@ -40,12 +40,19 @@ install(DIRECTORY config
   DESTINATION share/${PROJECT_NAME}
 )
 
-install(PROGRAMS
-  scripts/setPosition.py
-  scripts/joyControl.py
-  scripts/setStreamingParams.py
-  scripts/publishUDP.py
-  scripts/releaseEStop.py
+# Pick up every script automatically; CONFIGURE_DEPENDS re-globs when files are added/removed.
+file(GLOB PYTHON_SCRIPTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/*.py")
+
+# With --symlink-install the installed files are symlinks to these sources, so the
+# sources themselves must be executable (install(PROGRAMS) only chmods real copies).
+file(CHMOD ${PYTHON_SCRIPTS}
+  FILE_PERMISSIONS
+    OWNER_READ OWNER_WRITE OWNER_EXECUTE
+    GROUP_READ GROUP_EXECUTE
+    WORLD_READ WORLD_EXECUTE
+)
+
+install(PROGRAMS ${PYTHON_SCRIPTS}
   DESTINATION lib/${PROJECT_NAME}
 )
 

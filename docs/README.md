@@ -15,6 +15,7 @@ This guide should help you both understand how the stack functions (at time of w
 * [Bottomside](Bottomside.md)
   * [Navigator side programs](Bottomside.md#feather-side-programs)
   * [Feather side programs](Bottomside.md#feather-side-programs)
+  * [Feather Setup](Bottomside.md#feather-set-up)
 
 ## Quick Setup Guide
 

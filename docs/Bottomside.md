@@ -29,6 +29,18 @@ The (software) setup is fairly straight-forward and mostly involves copying file
 4. Modify the [config file](../can_feather_firmware/settings.toml) to reflect your system setup.
 5. The feather should spin up as soon as it's powered on (USB will do that). From here you should be able to send commands to it [through the comms bridge](Topside.md#commslaunchpy).
 
+## Wiring up
+
+The CAN comms come out of the green terminal block on the opposite end of the RP2040 Feather from the USB port.
+
+The INA260 sensors use I2C for communication and each gets a GPIO pin to raise an interrupt when the current threshold is crossed.
+
+[This schematic](./images/two_servo_mockup.pdf) contains a quick mockup of what the wiring should look like.
+
+Also to note the USB port to use on the Navigator board. [This picture](./images/usb_port.jpeg) shows which one the setup uses.
+
+At some point the bridge will be smarter and able to cope with changing ports and the such, but for the time being the board that is specifically in the lab (label on the backside reads [SERVCTRL](./images/servo_label.jpeg)) in that specific USB port will be needed to work.
+
 ## Author
 
 Vittorio Francescon @ UoL
